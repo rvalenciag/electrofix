@@ -1,0 +1,166 @@
+# ElectroFix
+
+Aplicación web para la gestión y venta de repuestos, herramientas e insumos para servicios técnicos. Esta nueva implementación utiliza Laravel, Blade, Vite y PostgreSQL y se desarrolla siguiendo [la guía de arquitectura](docs/ARQUITECTURA.md).
+
+## Requisitos
+
+- PHP 8.3 o superior compatible con las dependencias del proyecto, con las extensiones `pdo_pgsql` y `pgsql` activas.
+- Composer.
+- PostgreSQL 15 o superior.
+- Node.js y npm compatibles con las dependencias del proyecto.
+
+Comprueba las extensiones PostgreSQL de PHP:
+
+```bash
+php -m | grep -E 'pdo_pgsql|pgsql'
+```
+
+## Configuración inicial
+
+Desde la raíz del proyecto, instala las dependencias:
+
+```bash
+composer install
+npm install
+```
+
+No uses `npm audit fix --force` sin revisar sus efectos: puede instalar versiones incompatibles.
+
+## Base de datos PostgreSQL
+
+El esquema de dominio se encuentra en:
+
+```text
+database/sql/00_crear_electrofix_db.sql
+database/sql/01_esquema_electrofix_db.sql
+```
+
+El primer archivo crea la base `electrofix_db`; el segundo crea las tablas, índices, funciones y triggers de ElectroFix.
+
+### 1. Iniciar PostgreSQL y preparar el usuario
+
+Si PostgreSQL aún no está iniciado:
+
+```bash
+sudo systemctl enable --now postgresql
+```
+
+Si el usuario de PostgreSQL `electrofix` **no existe**, créalo:
+
+```bash
+sudo -u postgres createuser --pwprompt electrofix
+```
+
+Si ya existe, reutilízalo según la configuración de tu entorno. No vuelvas a crearlo.
+
+### 2. Crear la base y cargar el esquema
+
+Para una instalación nueva, después de comprobar que la base `electrofix_db` no existe, ejecuta desde la raíz del proyecto:
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -f database/sql/00_crear_electrofix_db.sql
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -c "ALTER DATABASE electrofix_db OWNER TO electrofix;"
+psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U electrofix -d electrofix_db -f database/sql/01_esquema_electrofix_db.sql
+```
+
+Si la base y el esquema ya están preparados, omite estos comandos. Carga el esquema solo una vez y únicamente en una base vacía; no ejecutes el archivo `01_esquema_electrofix_db.sql` de nuevo sobre tablas existentes.
+
+### 3. Configurar Laravel
+
+Si `.env` todavía no existe, cópialo y genera la clave:
+
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+No sobrescribas un `.env` existente ni regeneres la clave de una instalación en uso sin evaluar sus efectos. Configura en `.env` los datos de tu conexión:
+
+```env
+APP_NAME=ElectroFix
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=electrofix_db
+DB_USERNAME=electrofix
+DB_PASSWORD=TU_CONTRASENA
+
+SESSION_DRIVER=database
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+```
+
+La contraseña de PostgreSQL no es la misma que las contraseñas de las cuentas de prueba de la aplicación.
+
+### 4. Crear tablas técnicas y usuarios de prueba
+
+Una vez cargado el esquema y verificada la conexión, revisa el estado de las migraciones:
+
+```bash
+php artisan migrate:status
+```
+
+Después ejecuta las migraciones pendientes y el seeder:
+
+```bash
+php artisan migrate --seed
+```
+
+Las migraciones de Laravel crean tablas técnicas como `sessions`, `cache`, `jobs` y `password_reset_tokens`; no crean una tabla `users` ni deben recrear las tablas de dominio. Si ya existen tablas técnicas sin su registro de migración, revisa el estado antes de continuar; no uses `migrate:fresh` sobre una base que quieras conservar.
+
+En entornos `local` y `testing`, el seeder agrega estas cuentas activas:
+
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| Administrador | `admin@electrofix.test` | `test123` |
+| Vendedor | `vendedor@electrofix.test` | `test123` |
+| Cliente | `cliente@electrofix.test` | `test123` |
+
+Son credenciales de prueba y no deben utilizarse en producción. El seeder busca las cuentas por correo: al volver a ejecutarlo no las duplica ni actualiza las contraseñas existentes. PostgreSQL genera automáticamente `codigo_usuario` con el prefijo correspondiente al rol.
+
+Para ejecutar solo el seeder:
+
+```bash
+php artisan db:seed --class=UsuariosPruebaSeeder
+```
+
+## Ejecutar en desarrollo
+
+Abre dos terminales en la raíz del proyecto. En la primera, inicia Laravel:
+
+```bash
+php artisan serve
+```
+
+En la segunda, inicia Vite:
+
+```bash
+npm run dev
+```
+
+Abre la dirección que indique Laravel en la terminal; normalmente es `http://127.0.0.1:8000`.
+
+## Autenticación
+
+La configuración de autenticación apunta al modelo `App\Models\Usuario` y a la tabla `usuario`:
+
+- Identificador primario: `usuario.id`.
+- Correo: `usuario.correo`.
+- Contraseña con hash: `usuario.contrasena`.
+- Estado de cuenta: `usuario.estado` (`1` activo, `0` inactivo).
+- Roles: `CLIENTE`, `VENDEDOR` y `ADMINISTRADOR`.
+- Sesiones: guard `web` y tabla técnica `sessions` de Laravel.
+
+La tabla de usuarios del dominio es `usuario`, no `users`. Las pantallas y flujos de autenticación se implementarán como parte de los casos de uso; esta configuración inicial por sí sola no implica que estén terminados.
+
+## Pruebas
+
+Antes de ejecutar pruebas que accedan a datos, configura una base PostgreSQL **separada** de la de desarrollo y prepara allí el esquema de dominio y las tablas técnicas. Las pruebas que dependen de los triggers y restricciones del dominio no deben asumir que SQLite los reproduce.
+
+Con el entorno de pruebas aislado y configurado:
+
+```bash
+php artisan test
+```
