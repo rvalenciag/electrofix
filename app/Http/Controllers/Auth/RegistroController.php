@@ -21,7 +21,7 @@ class RegistroController extends Controller
     ): RedirectResponse {
         $registroService->registrar($request->validated());
 
-        return redirect('/iniciar-sesion')
+        return redirect()->route('sesion.create')
             ->with('status', 'Tu cuenta se creó correctamente. Ya puedes iniciar sesión.');
     }
 }
