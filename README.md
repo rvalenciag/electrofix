@@ -1,6 +1,6 @@
 # ElectroFix
 
-Aplicación web para la gestión y venta de repuestos, herramientas e insumos para servicios técnicos. Esta nueva implementación utiliza Laravel, Blade, Vite y PostgreSQL y se desarrolla siguiendo [la guía de arquitectura](docs/ARQUITECTURA.md).
+Aplicación web para la gestión y venta de repuestos, herramientas e insumos para servicios técnicos. Esta nueva implementación utiliza Laravel, Blade, Vite y PostgreSQL.
 
 ## Requisitos
 
