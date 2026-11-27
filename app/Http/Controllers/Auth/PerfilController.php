@@ -16,7 +16,11 @@ class PerfilController extends Controller
         $usuario = $perfilService->consultar(auth()->user());
         $puedeEditar = in_array($usuario->rol, ['CLIENTE', 'ADMINISTRADOR'], true);
 
-        return view('auth.perfil', compact('usuario', 'puedeEditar'));
+        $vista = $usuario->rol === 'CLIENTE'
+            ? 'auth.perfil'
+            : 'auth.perfil_interno';
+
+        return view($vista, compact('usuario', 'puedeEditar'));
     }
 
     public function update(

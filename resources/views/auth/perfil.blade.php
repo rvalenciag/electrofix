@@ -214,71 +214,18 @@
                         aria-labelledby="seguridad-titulo"
                     >
                         <h2 id="seguridad-titulo" class="text-lg font-bold">Contraseña y seguridad</h2>
-                        <details class="mt-7">
-                            <summary class="inline-flex min-h-11 cursor-pointer items-center rounded-[10px] bg-blue-50 px-4 text-[13px] font-semibold text-slate-900 hover:bg-blue-100 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600">
-                                Cambiar contraseña
-                            </summary>
-                            <form
-                                method="POST"
-                                action="{{ route('perfil.contrasena.update') }}"
-                                class="mt-6 grid gap-4 sm:grid-cols-2"
-                            >
-                                @csrf
-                                @method('PUT')
-                                <div class="sm:col-span-2">
-                                    <label for="contrasena_actual" class="mb-2 block text-xs font-semibold">Contraseña actual</label>
-                                    <input
-                                        id="contrasena_actual"
-                                        name="contrasena_actual"
-                                        type="password"
-                                        autocomplete="current-password"
-                                        required
-                                        class="h-11 w-full rounded-[9px] border border-slate-300 px-3 text-[13px] focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                                    >
-                                    @error('contrasena_actual')
-                                        <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
-                                    @enderror
-                                </div>
-                                <div>
-                                    <label for="contrasena" class="mb-2 block text-xs font-semibold">Contraseña nueva</label>
-                                    <input
-                                        id="contrasena"
-                                        name="contrasena"
-                                        type="password"
-                                        autocomplete="new-password"
-                                        minlength="8"
-                                        required
-                                        class="h-11 w-full rounded-[9px] border border-slate-300 px-3 text-[13px] focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                                    >
-                                    @error('contrasena')
-                                        <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
-                                    @enderror
-                                </div>
-                                <div>
-                                    <label for="contrasena_confirmation" class="mb-2 block text-xs font-semibold">Confirmar contraseña nueva</label>
-                                    <input
-                                        id="contrasena_confirmation"
-                                        name="contrasena_confirmation"
-                                        type="password"
-                                        autocomplete="new-password"
-                                        minlength="8"
-                                        required
-                                        class="h-11 w-full rounded-[9px] border border-slate-300 px-3 text-[13px] focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                                    >
-                                </div>
-                                <div class="sm:col-span-2">
-                                    <button
-                                        type="submit"
-                                        class="min-h-11 rounded-[10px] bg-blue-600 px-5 text-[13px] font-semibold text-white hover:bg-blue-700 focus:outline-2 focus:outline-offset-2 focus:outline-blue-700"
-                                    >
-                                        Actualizar contraseña
-                                    </button>
-                                </div>
-                            </form>
-                        </details>
+                        <button
+                            type="button"
+                            data-dialog-open="cambiar-contrasena"
+                            class="mt-7 inline-flex min-h-11 w-full items-center rounded-[10px] bg-blue-50 px-4 text-left text-[13px] font-semibold text-slate-900 hover:bg-blue-100 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 sm:w-[210px]"
+                        >
+                            Cambiar contraseña
+                        </button>
                     </section>
                 </div>
             </div>
         </main>
+
+        @include('auth.partials.cambiar_contrasena')
     </body>
 </html>

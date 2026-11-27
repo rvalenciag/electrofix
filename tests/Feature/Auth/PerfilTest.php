@@ -28,9 +28,30 @@ class PerfilTest extends TestCase
                 ->get(route('perfil.show'))
                 ->assertOk()
                 ->assertSee($usuario->codigo_usuario)
-                ->assertSee($rol)
+                ->assertSee($rol === 'CLIENTE' ? $rol : ucfirst(mb_strtolower($rol)))
                 ->assertDontSee($otroUsuario->correo);
         }
+    }
+
+    public function test_los_perfiles_internos_comparten_panel_sin_enlaces_administrativos_para_vendedor(): void
+    {
+        $vendedor = $this->crearUsuario('VENDEDOR');
+        $administrador = $this->crearUsuario('ADMINISTRADOR');
+
+        $this->actingAs($vendedor)
+            ->get(route('perfil.show'))
+            ->assertOk()
+            ->assertSee('Panel interno / ElectroFix')
+            ->assertSee('Código de personal')
+            ->assertDontSee('Categorías y campos')
+            ->assertDontSee(route('admin.categorias.index'));
+
+        $this->actingAs($administrador)
+            ->get(route('perfil.show'))
+            ->assertOk()
+            ->assertSee('Panel interno / ElectroFix')
+            ->assertSee('Categorías y campos')
+            ->assertSee('Guardar cambios');
     }
 
     public function test_cliente_y_administrador_actualizan_sus_datos_personales(): void
@@ -181,7 +202,8 @@ class PerfilTest extends TestCase
         $usuario = $this->crearUsuario('CLIENTE');
         $hashAnterior = $usuario->contrasena;
 
-        $response = $this->actingAs($usuario)
+        $response = $this->followingRedirects()
+            ->actingAs($usuario)
             ->from(route('perfil.show'))
             ->put(route('perfil.contrasena.update'), [
                 'contrasena_actual' => 'incorrecta',
@@ -189,8 +211,10 @@ class PerfilTest extends TestCase
                 'contrasena_confirmation' => 'no-coincide',
             ]);
 
-        $response->assertRedirect(route('perfil.show'));
-        $response->assertSessionHasErrors(['contrasena_actual', 'contrasena']);
+        $response->assertOk()
+            ->assertSee('data-open-on-load="true"', false)
+            ->assertSee('La contraseña actual no es correcta.')
+            ->assertSee('The contrasena field confirmation does not match.');
         $response->assertSessionMissing('_old_input.contrasena_actual');
         $response->assertSessionMissing('_old_input.contrasena');
         $response->assertSessionMissing('_old_input.contrasena_confirmation');
