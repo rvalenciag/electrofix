@@ -40,7 +40,7 @@ class SesionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect('/mi-perfil');
+        return redirect()->route('perfil.show');
     }
 
     public function destroy(Request $request): RedirectResponse

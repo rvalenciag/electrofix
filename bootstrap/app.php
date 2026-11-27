@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontFlash([
             'contrasena',
             'contrasena_confirmation',
+            'contrasena_actual',
         ]);
 
         $exceptions->shouldRenderJsonWhen(
