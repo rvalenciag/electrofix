@@ -66,6 +66,17 @@
                         >
                             Personal
                         </a>
+                        <a
+                            href="{{ route('admin.configuracion.index') }}"
+                            @class([
+                                'mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold',
+                                'bg-blue-700 text-white' => request()->routeIs('admin.configuracion.*'),
+                                'text-slate-300 hover:bg-slate-800' => ! request()->routeIs('admin.configuracion.*'),
+                            ])
+                            @if (request()->routeIs('admin.configuracion.*')) aria-current="page" @endif
+                        >
+                            Configuración
+                        </a>
                     </nav>
                 @endif
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Administrador\CampoCategoriaController;
 use App\Http\Controllers\Administrador\CategoriaController;
+use App\Http\Controllers\Administrador\ConfiguracionController;
 use App\Http\Controllers\Administrador\EquipoController;
 use App\Http\Controllers\Administrador\MarcaController;
 use App\Http\Controllers\Administrador\PersonalController;
@@ -87,6 +88,16 @@ Route::prefix('admin')
             ->name('personal.activar');
         Route::post('/personal/{usuario}/desactivar', [PersonalController::class, 'desactivar'])
             ->name('personal.desactivar');
+
+        Route::get('/configuracion', [ConfiguracionController::class, 'index'])
+            ->name('configuracion.index');
+        Route::put('/configuracion/plazo-reserva', [ConfiguracionController::class, 'actualizarPlazo'])
+            ->name('configuracion.plazo.update');
+        Route::put(
+            '/configuracion/variantes/{variante}/stock-minimo',
+            [ConfiguracionController::class, 'actualizarStockMinimo'],
+        )
+            ->name('configuracion.stock-minimo.update');
     });
 
 Route::prefix('vendedor')

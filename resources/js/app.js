@@ -29,6 +29,25 @@ document.querySelectorAll('dialog[data-open-on-load="true"]').forEach((dialog) =
     }
 });
 
+document.querySelectorAll('form[data-confirm-change]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+
+    form.addEventListener('submit', (event) => {
+        const campo = form.querySelector(
+            'input[name="plazo_vigencia_reserva"], input[name="stock_minimo"]',
+        );
+        if (!(campo instanceof HTMLInputElement)) return;
+
+        const nombre = form.dataset.confirmLabel || 'configuración';
+        const anterior = form.dataset.confirmCurrent || '';
+        const nuevo = campo.value;
+
+        if (!window.confirm(`¿Confirmas cambiar ${nombre} de ${anterior} a ${nuevo}?`)) {
+            event.preventDefault();
+        }
+    });
+});
+
 document.querySelectorAll('[data-catalogo-listado]').forEach((listado) => {
     const formulario = listado.querySelector('[data-catalogo-filtros]');
     let temporizador = null;
@@ -583,6 +602,7 @@ document.querySelectorAll('[data-admin-search-form]').forEach((form) => {
         equipos: ['equipo', 'equipos'],
         marcas: ['marca', 'marcas'],
         personal: ['cuenta de personal', 'cuentas de personal'],
+        configuracion: ['variante', 'variantes'],
     }[tipo] || [tipo, tipo];
     let temporizador = null;
     let secuencia = 0;
@@ -691,7 +711,10 @@ document.querySelectorAll('[data-admin-search-form]').forEach((form) => {
     document.addEventListener('change', (evento) => {
         const filtro = evento.target;
 
-        if (!(filtro instanceof HTMLSelectElement)
+        const filtroAdmitido = filtro instanceof HTMLSelectElement
+            || (filtro instanceof HTMLInputElement && filtro.type === 'radio');
+
+        if (!filtroAdmitido
             || filtro.form !== form
             || !filtro.matches('[data-admin-search-filter]')) {
             return;
