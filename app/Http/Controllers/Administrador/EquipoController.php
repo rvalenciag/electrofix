@@ -17,24 +17,33 @@ class EquipoController extends Controller
         EquipoService $equipoService,
         MarcaService $marcaService,
     ): View {
+        $request->validate([
+            'buscar' => ['nullable', 'string', 'max:120'],
+            'marca' => ['nullable', 'integer', 'exists:marca,id'],
+            'uso' => ['nullable', 'in:todos,con_equipos,sin_equipos'],
+            'por_pagina' => ['sometimes', 'integer', 'in:10,15,20'],
+        ]);
+
         $tab = $request->query('tab') === 'marcas' ? 'marcas' : 'equipos';
         $buscar = trim((string) $request->query('buscar', ''));
         $marcaId = $request->integer('marca') ?: null;
         $uso = in_array($request->query('uso'), ['con_equipos', 'sin_equipos'], true)
             ? (string) $request->query('uso')
             : 'todos';
+        $porPagina = (int) $request->query('por_pagina', 10);
 
-        $datos = $equipoService->datosPantalla($buscar, $marcaId, $tab);
+        $datos = $equipoService->datosPantalla($buscar, $marcaId, $tab, $porPagina);
 
         return view('administrador.equipos.index', [
             ...$datos,
             'listaMarcas' => $tab === 'marcas'
-                ? $marcaService->datosPantalla($buscar, $uso)['marcas']
+                ? $marcaService->datosPantalla($buscar, $uso, $porPagina)['marcas']
                 : null,
             'tab' => $tab,
             'buscar' => $buscar,
             'marcaSeleccionada' => $marcaId,
             'uso' => $uso,
+            'porPagina' => $porPagina,
             'mostrarNuevoEquipo' => $request->boolean('nuevo_equipo'),
             'editarEquipoId' => $request->integer('editar_equipo') ?: null,
             'confirmarEquipoId' => $request->integer('confirmar_equipo') ?: null,

@@ -4,9 +4,12 @@ use App\Http\Controllers\Administrador\CampoCategoriaController;
 use App\Http\Controllers\Administrador\CategoriaController;
 use App\Http\Controllers\Administrador\EquipoController;
 use App\Http\Controllers\Administrador\MarcaController;
+use App\Http\Controllers\Administrador\PersonalController;
 use App\Http\Controllers\Auth\PerfilController;
 use App\Http\Controllers\Auth\RegistroController;
 use App\Http\Controllers\Auth\SesionController;
+use App\Http\Controllers\Vendedor\CatalogoController;
+use App\Http\Controllers\Vendedor\VarianteProductoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -73,4 +76,59 @@ Route::prefix('admin')
             ->name('equipos.update');
         Route::delete('/equipos/{equipo}', [EquipoController::class, 'destroy'])
             ->name('equipos.destroy');
+
+        Route::get('/personal', [PersonalController::class, 'index'])
+            ->name('personal.index');
+        Route::post('/personal', [PersonalController::class, 'store'])
+            ->name('personal.store');
+        Route::put('/personal/{usuario}', [PersonalController::class, 'update'])
+            ->name('personal.update');
+        Route::post('/personal/{usuario}/activar', [PersonalController::class, 'activar'])
+            ->name('personal.activar');
+        Route::post('/personal/{usuario}/desactivar', [PersonalController::class, 'desactivar'])
+            ->name('personal.desactivar');
+    });
+
+Route::prefix('vendedor')
+    ->name('vendedor.')
+    ->middleware(['auth', 'cuenta.activa', 'rol:VENDEDOR'])
+    ->group(function (): void {
+        Route::get('/catalogo', [CatalogoController::class, 'index'])
+            ->name('catalogo.index');
+        Route::get('/catalogo/crear', [CatalogoController::class, 'create'])
+            ->name('catalogo.create');
+        Route::get('/catalogo/sugerencias', [CatalogoController::class, 'sugerencias'])
+            ->name('catalogo.sugerencias');
+        Route::post('/catalogo', [CatalogoController::class, 'store'])
+            ->name('catalogo.store');
+        Route::get('/catalogo/{producto}/editar', [CatalogoController::class, 'edit'])
+            ->name('catalogo.edit');
+        Route::put('/catalogo/{producto}', [CatalogoController::class, 'update'])
+            ->name('catalogo.update');
+        Route::post('/catalogo/{producto}/variantes', [VarianteProductoController::class, 'store'])
+            ->name('variantes.store');
+        Route::get(
+            '/catalogo/{producto}/variantes/{variante}/editar',
+            [VarianteProductoController::class, 'edit'],
+        )
+            ->scopeBindings()
+            ->name('variantes.edit');
+        Route::put(
+            '/catalogo/{producto}/variantes/{variante}',
+            [VarianteProductoController::class, 'update'],
+        )
+            ->scopeBindings()
+            ->name('variantes.update');
+        Route::post(
+            '/catalogo/{producto}/variantes/{variante}/baja',
+            [VarianteProductoController::class, 'baja'],
+        )
+            ->scopeBindings()
+            ->name('variantes.baja');
+        Route::post(
+            '/catalogo/{producto}/variantes/{variante}/reactivar',
+            [VarianteProductoController::class, 'reactivar'],
+        )
+            ->scopeBindings()
+            ->name('variantes.reactivar');
     });

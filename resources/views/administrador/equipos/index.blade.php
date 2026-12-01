@@ -103,8 +103,10 @@
 
         @if ($tab === 'equipos')
             <form
+                id="buscar-equipos-form"
                 method="GET"
                 action="{{ route('admin.equipos-marcas.index') }}"
+                data-admin-search-form="equipos"
                 class="grid gap-3 rounded-xl border border-slate-300 bg-white p-4 md:grid-cols-[minmax(0,1fr)_240px_auto]"
             >
                 <input
@@ -122,6 +124,7 @@
                     <input
                         id="buscar-equipo"
                         name="buscar"
+                        data-admin-search-input
                         type="search"
                         value="{{ $buscar }}"
                         maxlength="120"
@@ -139,6 +142,7 @@
                     <select
                         id="filtro-marca-equipo"
                         name="marca"
+                        data-admin-search-filter
                         class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                     >
                         <option value="">Marca: todas</option>
@@ -168,9 +172,19 @@
                         </a>
                     @endif
                 </div>
+                <p
+                    data-admin-search-status
+                    role="status"
+                    aria-live="polite"
+                    class="min-h-4 text-[11px] text-slate-500 md:col-span-3"
+                ></p>
             </form>
 
             <section
+                data-admin-search-results="equipos"
+                data-result-count="{{ $equipos->total() }}"
+                role="region"
+                aria-label="Resultados de equipos"
                 aria-labelledby="equipos-titulo"
                 class="rounded-xl border border-slate-300 bg-white p-4 shadow-[0_4px_14px_rgba(8,15,36,0.09)] sm:p-5"
             >
@@ -429,15 +443,19 @@
                         </table>
                     </div>
 
-                    <div class="mt-4">
-                        {{ $equipos->links() }}
-                    </div>
+                    {{ $equipos->links('pagination.electrofix', [
+                        'nombreElementos' => 'equipos',
+                        'mostrarCantidadPorPagina' => true,
+                        'formularioFiltro' => 'buscar-equipos-form',
+                    ]) }}
                 @endif
             </section>
         @else
             <form
+                id="buscar-marcas-form"
                 method="GET"
                 action="{{ route('admin.equipos-marcas.index') }}"
+                data-admin-search-form="marcas"
                 class="grid gap-3 rounded-xl border border-slate-300 bg-white p-4 md:grid-cols-[minmax(0,1fr)_240px_auto]"
             >
                 <input
@@ -455,6 +473,7 @@
                     <input
                         id="buscar-marca"
                         name="buscar"
+                        data-admin-search-input
                         type="search"
                         value="{{ $buscar }}"
                         maxlength="100"
@@ -472,6 +491,7 @@
                     <select
                         id="filtro-uso-marca"
                         name="uso"
+                        data-admin-search-filter
                         class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                     >
                         <option value="todos" @selected($uso === 'todos')>Uso: todos</option>
@@ -495,9 +515,19 @@
                         </a>
                     @endif
                 </div>
+                <p
+                    data-admin-search-status
+                    role="status"
+                    aria-live="polite"
+                    class="min-h-4 text-[11px] text-slate-500 md:col-span-3"
+                ></p>
             </form>
 
             <section
+                data-admin-search-results="marcas"
+                data-result-count="{{ $listaMarcas->total() }}"
+                role="region"
+                aria-label="Resultados de marcas"
                 aria-labelledby="marcas-titulo"
                 class="rounded-xl border border-slate-300 bg-white p-4 shadow-[0_4px_14px_rgba(8,15,36,0.09)] sm:p-5"
             >
@@ -668,9 +698,11 @@
                         </table>
                     </div>
 
-                    <div class="mt-4">
-                        {{ $listaMarcas->links() }}
-                    </div>
+                    {{ $listaMarcas->links('pagination.electrofix', [
+                        'nombreElementos' => 'marcas',
+                        'mostrarCantidadPorPagina' => true,
+                        'formularioFiltro' => 'buscar-marcas-form',
+                    ]) }}
                 @endif
             </section>
         @endif

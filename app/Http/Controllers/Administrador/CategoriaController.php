@@ -13,12 +13,19 @@ class CategoriaController extends Controller
 {
     public function index(Request $request, CategoriaService $categoriaService): View
     {
+        $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'buscar_campo' => ['nullable', 'string', 'max:100'],
+        ]);
+
         $buscar = trim((string) $request->query('buscar', ''));
+        $buscarCampo = trim((string) $request->query('buscar_campo', ''));
         $categoriaId = $request->integer('categoria') ?: null;
 
         return view('administrador.categorias.index', [
-            ...$categoriaService->datosPantalla($buscar, $categoriaId),
+            ...$categoriaService->datosPantalla($buscar, $categoriaId, $buscarCampo),
             'buscar' => $buscar,
+            'buscarCampo' => $buscarCampo,
             'mostrarNuevaCategoria' => $request->boolean('nueva_categoria'),
             'editarCategoriaId' => $request->integer('editar_categoria') ?: null,
             'confirmarCategoriaId' => $request->integer('confirmar_categoria') ?: null,

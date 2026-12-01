@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class MarcaService
 {
-    public function datosPantalla(string $buscar, string $uso): array
+    public function datosPantalla(string $buscar, string $uso, int $porPagina = 10): array
     {
         $marcas = Marca::query()
             ->withCount([
@@ -31,7 +31,7 @@ class MarcaService
             })
             ->orderBy('nombre')
             ->orderBy('id')
-            ->paginate(10)
+            ->paginate($porPagina)
             ->withQueryString();
 
         return [

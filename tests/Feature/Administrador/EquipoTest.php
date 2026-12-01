@@ -37,6 +37,237 @@ class EquipoTest extends TestCase
             ->assertSee('No se encontraron equipos.');
     }
 
+    public function test_busqueda_ajax_de_equipos_conserva_filtros_y_paginacion(): void
+    {
+        $administrador = $this->crearUsuario('ADMINISTRADOR');
+        $marca = $this->crearMarca('Marca Ajax');
+
+        for ($numero = 1; $numero <= 12; $numero++) {
+            $etiqueta = str_pad((string) $numero, 2, '0', STR_PAD_LEFT);
+            $this->crearEquipo($marca, 'Equipo Ajax '.$etiqueta, 'Modelo '.$etiqueta);
+        }
+
+        $this->actingAs($administrador)
+            ->get(route('admin.equipos-marcas.index', [
+                'tab' => 'equipos',
+                'buscar' => 'Equipo Ajax',
+                'marca' => $marca,
+            ]), [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'text/html',
+            ])
+            ->assertOk()
+            ->assertSee('method="GET"', false)
+            ->assertSee('data-admin-search-form="equipos"', false)
+            ->assertSee('data-admin-search-input', false)
+            ->assertSee('data-admin-search-results="equipos"', false)
+            ->assertSee('data-result-count="12"', false)
+            ->assertSee('data-admin-search-filter', false)
+            ->assertSee('Equipo Ajax 01')
+            ->assertDontSee('Equipo Ajax 11');
+
+        $this->get(route('admin.equipos-marcas.index', [
+            'tab' => 'equipos',
+            'buscar' => 'Equipo Ajax',
+            'marca' => $marca,
+            'page' => 2,
+        ]), [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'Accept' => 'text/html',
+        ])
+            ->assertOk()
+            ->assertSee('Equipo Ajax 11')
+            ->assertSee('buscar=Equipo%20Ajax')
+            ->assertSee('marca='.$marca);
+    }
+
+    public function test_busqueda_ajax_de_marcas_conserva_filtro_de_uso_y_paginacion(): void
+    {
+        $administrador = $this->crearUsuario('ADMINISTRADOR');
+
+        for ($numero = 1; $numero <= 12; $numero++) {
+            $etiqueta = str_pad((string) $numero, 2, '0', STR_PAD_LEFT);
+            $marca = $this->crearMarca('Marca Ajax '.$etiqueta);
+            $this->crearEquipo($marca, 'Equipo Ajax '.$etiqueta);
+        }
+
+        $this->crearMarca('Marca Ajax sin equipo');
+
+        $this->actingAs($administrador)
+            ->get(route('admin.equipos-marcas.index', [
+                'tab' => 'marcas',
+                'buscar' => 'Marca Ajax',
+                'uso' => 'con_equipos',
+            ]), [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'text/html',
+            ])
+            ->assertOk()
+            ->assertSee('method="GET"', false)
+            ->assertSee('data-admin-search-form="marcas"', false)
+            ->assertSee('data-admin-search-input', false)
+            ->assertSee('data-admin-search-results="marcas"', false)
+            ->assertSee('data-result-count="12"', false)
+            ->assertSee('data-admin-search-filter', false)
+            ->assertSee('Marca Ajax 01')
+            ->assertDontSee('Marca Ajax 11');
+
+        $this->get(route('admin.equipos-marcas.index', [
+            'tab' => 'marcas',
+            'buscar' => 'Marca Ajax',
+            'uso' => 'con_equipos',
+            'page' => 2,
+        ]), [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'Accept' => 'text/html',
+        ])
+            ->assertOk()
+            ->assertSee('Marca Ajax 11')
+            ->assertSee('buscar=Marca%20Ajax')
+            ->assertSee('uso=con_equipos');
+    }
+
+    public function test_rechaza_parametros_invalidos_de_busqueda_y_filtro(): void
+    {
+        $this->actingAs($this->crearUsuario('ADMINISTRADOR'));
+
+        $this->getJson(route('admin.equipos-marcas.index', [
+            'buscar' => ['consulta inválida'],
+        ]))->assertUnprocessable();
+
+        $this->getJson(route('admin.equipos-marcas.index', [
+            'marca' => 'no-es-un-id',
+        ]))->assertUnprocessable();
+
+        $this->getJson(route('admin.equipos-marcas.index', [
+            'tab' => 'marcas',
+            'uso' => 'desconocido',
+        ]))->assertUnprocessable();
+
+        $this->getJson(route('admin.equipos-marcas.index', [
+            'por_pagina' => 11,
+        ]))->assertUnprocessable();
+
+        $this->getJson(route('admin.equipos-marcas.index', [
+            'por_pagina' => 'veinte',
+        ]))->assertUnprocessable();
+    }
+
+    public function test_equipos_admiten_cantidades_por_pagina_permitidas_y_preservan_filtros(): void
+    {
+        $administrador = $this->crearUsuario('ADMINISTRADOR');
+        $marca = $this->crearMarca('Marca por página');
+
+        for ($numero = 1; $numero <= 22; $numero++) {
+            $etiqueta = str_pad((string) $numero, 2, '0', STR_PAD_LEFT);
+            $this->crearEquipo($marca, 'Equipo por página '.$etiqueta);
+        }
+
+        $default = $this->actingAs($administrador)
+            ->get(route('admin.equipos-marcas.index', [
+                'buscar' => 'Equipo por página',
+                'marca' => $marca,
+            ]));
+
+        $default->assertOk()
+            ->assertSeeText('Mostrando 1–10 de 22 equipos')
+            ->assertSee('name="por_pagina"', false)
+            ->assertSee('form="buscar-equipos-form"', false)
+            ->assertSee('value="10"', false)
+            ->assertSee('value="15"', false)
+            ->assertSee('value="20"', false);
+
+        $quince = $this->get(route('admin.equipos-marcas.index', [
+            'buscar' => 'Equipo por página',
+            'marca' => $marca,
+            'por_pagina' => 15,
+        ]));
+
+        $quince->assertOk()
+            ->assertSeeText('Mostrando 1–15 de 22 equipos')
+            ->assertSee('value="15"', false)
+            ->assertSee('buscar=Equipo%20por%20p%C3%A1gina')
+            ->assertSee('por_pagina=15');
+
+        $this->get(route('admin.equipos-marcas.index', [
+            'buscar' => 'Equipo por página',
+            'marca' => $marca,
+            'por_pagina' => 15,
+            'page' => 2,
+        ]))
+            ->assertOk()
+            ->assertSeeText('Mostrando 16–22 de 22 equipos')
+            ->assertSee('value="15"', false)
+            ->assertSee('Equipo por página 22');
+
+        $this->get(route('admin.equipos-marcas.index', [
+            'buscar' => 'Equipo por página',
+            'marca' => $marca,
+            'por_pagina' => 20,
+        ]))
+            ->assertOk()
+            ->assertSeeText('Mostrando 1–20 de 22 equipos')
+            ->assertSee('value="20"', false);
+    }
+
+    public function test_marcas_admiten_cantidades_por_pagina_y_preservan_uso_en_paginacion(): void
+    {
+        $administrador = $this->crearUsuario('ADMINISTRADOR');
+
+        for ($numero = 1; $numero <= 22; $numero++) {
+            $etiqueta = str_pad((string) $numero, 2, '0', STR_PAD_LEFT);
+            $marca = $this->crearMarca('Marca por página '.$etiqueta);
+            $this->crearEquipo($marca, 'Equipo por página '.$etiqueta);
+        }
+
+        $this->actingAs($administrador)
+            ->get(route('admin.equipos-marcas.index', [
+                'tab' => 'marcas',
+                'buscar' => 'Marca por página',
+                'uso' => 'con_equipos',
+            ]))
+            ->assertOk()
+            ->assertSeeText('Mostrando 1–10 de 22 marcas')
+            ->assertSee('value="10"', false);
+
+        $this->actingAs($administrador)
+            ->get(route('admin.equipos-marcas.index', [
+                'tab' => 'marcas',
+                'buscar' => 'Marca por página',
+                'uso' => 'con_equipos',
+                'por_pagina' => 15,
+            ]))
+            ->assertOk()
+            ->assertSeeText('Mostrando 1–15 de 22 marcas')
+            ->assertSee('form="buscar-marcas-form"', false)
+            ->assertSee('value="15"', false)
+            ->assertSee('buscar=Marca%20por%20p%C3%A1gina')
+            ->assertSee('uso=con_equipos')
+            ->assertSee('por_pagina=15');
+
+        $this->get(route('admin.equipos-marcas.index', [
+            'tab' => 'marcas',
+            'buscar' => 'Marca por página',
+            'uso' => 'con_equipos',
+            'por_pagina' => 20,
+        ]))
+            ->assertOk()
+            ->assertSeeText('Mostrando 1–20 de 22 marcas')
+            ->assertSee('value="20"', false);
+
+        $this->get(route('admin.equipos-marcas.index', [
+            'tab' => 'marcas',
+            'buscar' => 'Marca por página',
+            'uso' => 'con_equipos',
+            'por_pagina' => 15,
+            'page' => 2,
+        ]))
+            ->assertOk()
+            ->assertSeeText('Mostrando 16–22 de 22 marcas')
+            ->assertSee('value="15"', false)
+            ->assertSee('Marca por página 22');
+    }
+
     public function test_administrador_crea_y_actualiza_equipo_con_auditoria(): void
     {
         $administrador = $this->crearUsuario('ADMINISTRADOR');

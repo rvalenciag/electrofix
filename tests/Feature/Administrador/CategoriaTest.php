@@ -401,6 +401,36 @@ class CategoriaTest extends TestCase
         $this->assertDatabaseCount('bitacora', 0);
     }
 
+    public function test_busqueda_de_categorias_y_campos_filtra_resultados_en_el_servidor(): void
+    {
+        $administrador = $this->crearUsuario('ADMINISTRADOR');
+        $categoriaCoincidente = $this->crearCategoria('Audio');
+        $this->crearCategoria('Video');
+        $this->crearCampo($categoriaCoincidente, 'Potencia');
+        $this->crearCampo($categoriaCoincidente, 'Impedancia', 'ENTERO', 2);
+        $this->actingAs($administrador);
+
+        $this->get(route('admin.categorias.index', [
+            'categoria' => $categoriaCoincidente,
+            'buscar' => 'Audio',
+            'buscar_campo' => 'potencia',
+        ]))
+            ->assertOk()
+            ->assertSee('data-admin-search-results="categorias"', false)
+            ->assertSee('data-admin-search-results="campos"', false)
+            ->assertSee('data-result-count="1"', false)
+            ->assertSee('value="Audio"', false)
+            ->assertSee('value="potencia"', false)
+            ->assertSee('Potencia');
+
+        $this->get(route('admin.categorias.index', [
+            'categoria' => $categoriaCoincidente,
+            'buscar_campo' => 'sin coincidencias',
+        ]))
+            ->assertOk()
+            ->assertSee('No se encontraron campos.');
+    }
+
     public function test_actualiza_y_elimina_campo_sin_valores_y_rechaza_orden_ocupado(): void
     {
         $administrador = $this->crearUsuario('ADMINISTRADOR');

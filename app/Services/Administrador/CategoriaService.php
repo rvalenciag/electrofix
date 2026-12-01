@@ -9,8 +9,11 @@ use Illuminate\Validation\ValidationException;
 
 class CategoriaService
 {
-    public function datosPantalla(string $buscar, ?int $categoriaId): array
-    {
+    public function datosPantalla(
+        string $buscar,
+        ?int $categoriaId,
+        string $buscarCampo = '',
+    ): array {
         $categorias = CategoriaProducto::query()
             ->with('padre:id,nombre')
             ->withCount(['campos', 'hijas'])
@@ -35,6 +38,18 @@ class CategoriaService
             );
         }
 
+        $camposFiltrados = $categoriaSeleccionada?->campos ?? collect();
+
+        if ($buscarCampo !== '') {
+            $buscarCampoNormalizado = mb_strtolower($buscarCampo);
+            $camposFiltrados = $camposFiltrados
+                ->filter(fn ($campo): bool => str_contains(
+                    mb_strtolower($campo->nombre),
+                    $buscarCampoNormalizado,
+                ))
+                ->values();
+        }
+
         $idsCamposConValores = $categoriaSeleccionada?->campos
             ->pluck('id')
             ->isNotEmpty()
@@ -52,6 +67,7 @@ class CategoriaService
         return [
             'categorias' => $categorias,
             'categoriaSeleccionada' => $categoriaSeleccionada,
+            'camposFiltrados' => $camposFiltrados,
             'todasCategorias' => CategoriaProducto::query()
                 ->orderBy('nombre')
                 ->orderBy('id')

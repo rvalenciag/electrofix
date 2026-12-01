@@ -14,6 +14,7 @@ class EquipoService
         string $buscar,
         ?int $marcaId,
         string $tab,
+        int $porPagina = 10,
     ): array {
         $equipos = Equipo::query()
             ->with('marca:id,nombre')
@@ -38,7 +39,7 @@ class EquipoService
             ->orderBy('nombre')
             ->orderByRaw("COALESCE(modelo, '')")
             ->orderBy('id')
-            ->paginate(10)
+            ->paginate($porPagina)
             ->withQueryString();
 
         return [

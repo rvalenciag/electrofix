@@ -126,6 +126,41 @@ Para ejecutar solo el seeder:
 php artisan db:seed --class=UsuariosPruebaSeeder
 ```
 
+## Datos de demostración
+
+Los archivos `02` a `06` contienen datos ficticios para desarrollo: usuarios, catálogo, inventario, compras, pagos, cambios y bitácora. Los precios, especificaciones e imágenes son de ejemplo. **No los uses en producción ni los confundas con datos reales del negocio.**
+
+Después de preparar el esquema de dominio, revisa los datos existentes y ejecuta los archivos en orden:
+
+| Archivo | Contenido y condiciones |
+| --- | --- |
+| `02_datos_maestros.sql` | Usuarios, marcas, categorías, equipos y configuración. Exige que no existan usuarios con ID igual o mayor a 11 y reinicia la secuencia de usuarios en 11. |
+| `03_datos_catalogo.sql` | Catálogo y variantes de ejemplo; requiere los datos maestros y rechaza conflictos con el catálogo de prueba. |
+| `04_datos_inventario.sql` | Movimientos de inventario; requiere las variantes de ejemplo sin stock ni movimientos previos. |
+| `05_datos_operaciones.sql` | Compras, pagos, reservas y cambios simulados; requiere el inventario de ejemplo y que no existan compras, pagos ni cambios previos. |
+| `06_datos_bitacora.sql` | Bitácora simulada; requiere los archivos anteriores y una bitácora completamente vacía. |
+
+Para una base de desarrollo compatible con esas condiciones, desde la raíz del proyecto:
+
+```bash
+for archivo in database/sql/0{2,3,4,5,6}_*.sql; do
+    psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U electrofix -d electrofix_db -f "$archivo" || break
+done
+```
+
+Adapta la conexión si tu base o usuario tienen otros nombres. Cada archivo tiene su propia transacción: si uno falla, los anteriores pueden haber quedado cargados. **Revisa el error y el estado de la base antes de continuar; no repitas todo el ciclo a ciegas ni elimines datos existentes para forzar la carga.**
+
+El archivo `07_verificacion_datos.sql` es opcional y de solo lectura:
+
+```bash
+psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U electrofix -d electrofix_db \
+    -f database/sql/07_verificacion_datos.sql
+```
+
+Sus recuentos esperan una base de demostración inicialmente vacía; pueden mostrar diferencias si ya existían datos. Examina las filas `REVISAR` y las alertas: la ejecución sin errores SQL no significa necesariamente que todas las comprobaciones hayan pasado.
+
+**Limitaciones conocidas:** los QR de ejemplo usan 15 minutos, aunque la regla funcional acordada es de 5 minutos más 2 de espera. El plazo de reserva de 48 horas es provisional. Los datos y algunas comprobaciones temporales deben revisarse antes de usarlos para validar los flujos acordados.
+
 ## Ejecutar en desarrollo
 
 Abre dos terminales en la raíz del proyecto. En la primera, inicia Laravel:

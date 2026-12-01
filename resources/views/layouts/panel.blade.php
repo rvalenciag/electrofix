@@ -15,6 +15,21 @@
                     <span class="text-xl font-bold">Electro <span class="text-blue-400">Fix</span></span>
                 </div>
 
+                <nav aria-label="Navegación del panel" class="px-3 pb-4 lg:pt-3">
+                    <p class="px-3 text-[11px] font-bold text-slate-400">GESTIÓN COMERCIAL</p>
+                    <a
+                        href="{{ route('vendedor.catalogo.index') }}"
+                        @class([
+                            'mt-3 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold',
+                            'bg-blue-700 text-white' => request()->routeIs('vendedor.catalogo.*', 'vendedor.variantes.*'),
+                            'text-slate-300 hover:bg-slate-800' => ! request()->routeIs('vendedor.catalogo.*', 'vendedor.variantes.*'),
+                        ])
+                        @if (request()->routeIs('vendedor.catalogo.*', 'vendedor.variantes.*')) aria-current="page" @endif
+                    >
+                        Catálogo
+                    </a>
+                </nav>
+
                 @if (auth()->user()->rol === 'ADMINISTRADOR')
                     <nav aria-label="Navegación de administración" class="px-3 pb-4 lg:pt-3">
                         <p class="px-3 text-[11px] font-bold text-slate-400">ADMINISTRACIÓN</p>
@@ -39,6 +54,17 @@
                             @if (request()->routeIs('admin.equipos-marcas.*')) aria-current="page" @endif
                         >
                             Equipos y marcas
+                        </a>
+                        <a
+                            href="{{ route('admin.personal.index') }}"
+                            @class([
+                                'mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold',
+                                'bg-blue-700 text-white' => request()->routeIs('admin.personal.*'),
+                                'text-slate-300 hover:bg-slate-800' => ! request()->routeIs('admin.personal.*'),
+                            ])
+                            @if (request()->routeIs('admin.personal.*')) aria-current="page" @endif
+                        >
+                            Personal
                         </a>
                     </nav>
                 @endif

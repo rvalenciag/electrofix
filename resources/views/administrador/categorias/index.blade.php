@@ -46,9 +46,20 @@
                 <form
                     method="GET"
                     action="{{ route('admin.categorias.index') }}"
+                    data-admin-search-form="categorias"
                     class="mt-5"
                 >
                     <label for="buscar-categoria" class="sr-only">Buscar categoría</label>
+                    <input
+                        type="hidden"
+                        name="categoria"
+                        value="{{ $categoriaSeleccionada?->id }}"
+                    >
+                    <input
+                        type="hidden"
+                        name="buscar_campo"
+                        value="{{ $buscarCampo }}"
+                    >
                     <div class="flex items-center gap-2 rounded-lg border border-slate-300 px-3">
                         <img
                             src="{{ asset('images/admin/buscar.svg') }}"
@@ -60,6 +71,7 @@
                         <input
                             id="buscar-categoria"
                             name="buscar"
+                            data-admin-search-input
                             type="search"
                             value="{{ $buscar }}"
                             maxlength="100"
@@ -73,6 +85,12 @@
                             Buscar
                         </button>
                     </div>
+                    <p
+                        data-admin-search-status
+                        role="status"
+                        aria-live="polite"
+                        class="mt-2 min-h-4 text-[11px] text-slate-500"
+                    ></p>
                 </form>
 
                 @if ($mostrarNuevaCategoria)
@@ -143,22 +161,28 @@
                     </form>
                 @endif
 
-                @if ($categorias->isEmpty())
-                    <div class="mt-5 rounded-lg bg-slate-50 px-4 py-7 text-center">
-                        <p class="text-sm font-semibold text-slate-700">
-                            {{ $buscar === '' ? 'Aún no hay categorías.' : 'No se encontraron categorías.' }}
-                        </p>
-                        @if ($buscar !== '')
-                            <a
-                                href="{{ route('admin.categorias.index') }}"
-                                class="mt-2 inline-block text-xs font-semibold text-blue-700 underline underline-offset-4"
-                            >
-                                Limpiar búsqueda
-                            </a>
-                        @endif
-                    </div>
-                @else
-                    <ul class="mt-4 space-y-2">
+                <div
+                    data-admin-search-results="categorias"
+                    data-result-count="{{ $categorias->count() }}"
+                    role="region"
+                    aria-label="Resultados de categorías"
+                >
+                    @if ($categorias->isEmpty())
+                        <div class="mt-5 rounded-lg bg-slate-50 px-4 py-7 text-center">
+                            <p class="text-sm font-semibold text-slate-700">
+                                {{ $buscar === '' ? 'Aún no hay categorías.' : 'No se encontraron categorías.' }}
+                            </p>
+                            @if ($buscar !== '')
+                                <a
+                                    href="{{ route('admin.categorias.index') }}"
+                                    class="mt-2 inline-block text-xs font-semibold text-blue-700 underline underline-offset-4"
+                                >
+                                    Limpiar búsqueda
+                                </a>
+                            @endif
+                        </div>
+                    @else
+                        <ul class="mt-4 space-y-2">
                         @foreach ($categorias as $categoria)
                             <li
                                 @class([
@@ -286,8 +310,9 @@
 
                             </li>
                         @endforeach
-                    </ul>
-                @endif
+                        </ul>
+                    @endif
+                </div>
             </section>
 
             <section
@@ -313,6 +338,31 @@
                             + Agregar campo
                         </a>
                     </div>
+
+                    <form
+                        method="GET"
+                        action="{{ route('admin.categorias.index') }}"
+                        data-admin-search-form="campos"
+                        class="mt-5"
+                    >
+                        <label for="buscar-campo" class="sr-only">Buscar campo de categoría</label>
+                        <input
+                            type="hidden"
+                            name="categoria"
+                            value="{{ $categoriaSeleccionada->id }}"
+                        >
+                        <input
+                            type="hidden"
+                            name="buscar"
+                            value="{{ $buscar }}"
+                        >
+                        <p
+                            data-admin-search-status
+                            role="status"
+                            aria-live="polite"
+                            class="mt-2 min-h-4 text-[11px] text-slate-500"
+                        ></p>
+                    </form>
 
                     @if (request()->boolean('nuevo_campo'))
                         <form
@@ -416,13 +466,25 @@
                         </form>
                     @endif
 
-                    @if ($categoriaSeleccionada->campos->isEmpty())
-                        <div class="mt-5 rounded-lg bg-slate-50 px-4 py-8 text-center">
-                            <p class="text-sm font-semibold text-slate-700">Esta categoría aún no tiene campos.</p>
-                            <p class="mt-1 text-xs text-slate-500">Agrega un campo para definir sus especificaciones.</p>
-                        </div>
-                    @else
-                        <div class="mt-5 overflow-x-auto">
+                    <div
+                        data-admin-search-results="campos"
+                        data-result-count="{{ $camposFiltrados->count() }}"
+                        role="region"
+                        aria-label="Resultados de campos"
+                    >
+                        @if ($camposFiltrados->isEmpty())
+                            <div class="mt-5 rounded-lg bg-slate-50 px-4 py-8 text-center">
+                                <p class="text-sm font-semibold text-slate-700">
+                                    {{ $buscarCampo === '' ? 'Esta categoría aún no tiene campos.' : 'No se encontraron campos.' }}
+                                </p>
+                                @if ($buscarCampo === '')
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        Agrega un campo para definir sus especificaciones.
+                                    </p>
+                                @endif
+                            </div>
+                        @else
+                            <div class="mt-5 overflow-x-auto">
                             <table class="w-full min-w-[650px] border-separate border-spacing-0 text-left">
                                 <caption class="sr-only">
                                     Campos definidos para {{ $categoriaSeleccionada->nombre }}
@@ -437,7 +499,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($categoriaSeleccionada->campos as $campo)
+                                    @foreach ($camposFiltrados as $campo)
                                         <tr @class([
                                             'border-b border-slate-200 text-xs',
                                             'bg-slate-50' => $loop->even,
@@ -635,8 +697,9 @@
                                     @endforeach
                                 </tbody>
                             </table>
-                        </div>
-                    @endif
+                            </div>
+                        @endif
+                    </div>
 
                     <section
                         aria-labelledby="vista-previa-titulo"

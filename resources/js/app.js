@@ -28,3 +28,746 @@ document.querySelectorAll('dialog[data-open-on-load="true"]').forEach((dialog) =
         dialog.showModal();
     }
 });
+
+document.querySelectorAll('[data-catalogo-listado]').forEach((listado) => {
+    const formulario = listado.querySelector('[data-catalogo-filtros]');
+    let temporizador = null;
+    let secuencia = 0;
+
+    if (!(formulario instanceof HTMLFormElement)) return;
+
+    const ocultarBotonAplicar = () => {
+        const boton = listado.querySelector('[data-catalogo-submit]');
+        if (boton instanceof HTMLElement) boton.classList.add('hidden');
+    };
+
+    ocultarBotonAplicar();
+
+    const urlDesdeFiltros = () => {
+        const formularioActual = listado.querySelector('[data-catalogo-filtros]');
+        if (!(formularioActual instanceof HTMLFormElement)) return new URL(window.location.href);
+
+        const url = new URL(formularioActual.action, window.location.origin);
+        new FormData(formularioActual).forEach((valor, clave) => {
+            const texto = String(valor).trim();
+            if (texto !== '') url.searchParams.set(clave, texto);
+            else url.searchParams.delete(clave);
+        });
+        url.searchParams.delete('page');
+        return url;
+    };
+
+    const actualizarListado = async (url, agregarHistorial = true, conservarFoco = false) => {
+        const version = ++secuencia;
+        const elementoActivo = conservarFoco ? document.activeElement : null;
+        const idActivo = elementoActivo instanceof HTMLElement ? elementoActivo.id : '';
+        const posicionInicio = elementoActivo instanceof HTMLInputElement
+            ? elementoActivo.selectionStart
+            : null;
+
+        listado.setAttribute('aria-busy', 'true');
+        const estado = listado.querySelector('[data-catalogo-estado]');
+        if (estado instanceof HTMLElement) estado.textContent = 'Actualizando catálogo…';
+
+        try {
+            const respuesta = await fetch(url, {
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'text/html',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            if (!respuesta.ok) throw new Error('No se pudo actualizar el catálogo.');
+
+            const documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+            const nuevoListado = documento.querySelector('[data-catalogo-listado]');
+            if (!(nuevoListado instanceof HTMLElement) || version !== secuencia) return;
+
+            listado.innerHTML = nuevoListado.innerHTML;
+            ocultarBotonAplicar();
+            if (agregarHistorial) window.history.pushState({}, '', url);
+
+            if (conservarFoco && idActivo) {
+                const reemplazo = document.getElementById(idActivo);
+                if (reemplazo instanceof HTMLElement) {
+                    reemplazo.focus();
+                    if (reemplazo instanceof HTMLInputElement && posicionInicio !== null) {
+                        reemplazo.setSelectionRange(posicionInicio, posicionInicio);
+                    }
+                }
+            }
+
+            const nuevoEstado = listado.querySelector('[data-catalogo-estado]');
+            if (nuevoEstado instanceof HTMLElement) {
+                nuevoEstado.textContent = 'Catálogo actualizado.';
+            }
+        } catch {
+            if (version === secuencia) {
+                const estadoActual = listado.querySelector('[data-catalogo-estado]');
+                if (estadoActual instanceof HTMLElement) {
+                    estadoActual.textContent = 'No se pudo actualizar el catálogo. Inténtalo de nuevo.';
+                }
+            }
+        } finally {
+            if (version === secuencia) listado.removeAttribute('aria-busy');
+        }
+    };
+
+    listado.addEventListener('input', (event) => {
+        if (!(event.target instanceof HTMLInputElement) || event.target.name !== 'buscar') return;
+
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        temporizador = window.setTimeout(() => {
+            actualizarListado(urlDesdeFiltros(), true, true);
+        }, 500);
+    });
+
+    listado.addEventListener('change', (event) => {
+        if (!(event.target instanceof HTMLSelectElement)) return;
+        window.clearTimeout(temporizador);
+        actualizarListado(urlDesdeFiltros(), true, true);
+    });
+
+    listado.addEventListener('submit', (event) => {
+        if (event.target !== listado.querySelector('[data-catalogo-filtros]')) return;
+        event.preventDefault();
+        window.clearTimeout(temporizador);
+        actualizarListado(urlDesdeFiltros(), true, true);
+    });
+
+    listado.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const enlace = event.target.closest('[data-catalogo-paginacion] a');
+        if (!(enlace instanceof HTMLAnchorElement)) return;
+
+        const url = new URL(enlace.href, window.location.origin);
+        if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
+
+        event.preventDefault();
+        window.clearTimeout(temporizador);
+        actualizarListado(url);
+    });
+
+    window.addEventListener('popstate', () => {
+        window.clearTimeout(temporizador);
+        actualizarListado(new URL(window.location.href), false);
+    });
+});
+
+document.querySelectorAll('[data-catalogo-form]').forEach((form) => {
+    const modo = form.dataset.modo;
+    const nombre = form.querySelector('[data-producto-nombre]');
+    const sugerencias = form.querySelector('[data-producto-sugerencias]');
+    const seleccionado = form.querySelector('[data-producto-seleccionado]');
+    const categoria = form.querySelector('[data-producto-categoria]');
+    const modelo = form.querySelector('[data-producto-modelo]');
+    const descripcion = form.querySelector('[data-producto-descripcion]');
+    const idExistente = form.querySelector('[data-producto-existente-id]');
+    const especificaciones = form.querySelector('[data-especificaciones]');
+    const equipos = form.querySelector('[data-compatibilidad]');
+    const compatibilidadExistente = form.querySelector('[data-compatibilidad-existente]');
+    const plantilla = form.querySelector('[data-campos-por-categoria]');
+    let temporizador = null;
+    let secuencia = 0;
+    let productoSeleccionado = null;
+
+    const mostrarSugerencias = (mostrar) => {
+        if (!(sugerencias instanceof HTMLElement)) return;
+        sugerencias.classList.toggle('hidden', !mostrar);
+        nombre?.setAttribute('aria-expanded', String(mostrar));
+    };
+    const mostrarProductoSeleccionado = (mostrar) => {
+        if (seleccionado instanceof HTMLElement) {
+            seleccionado.classList.toggle('hidden', !mostrar);
+        }
+    };
+
+    const vistaNombre = form.querySelector('[data-preview-nombre]');
+    const vistaDetalle = form.querySelector('[data-preview-detalle]');
+    const vistaPrecio = form.querySelector('[data-preview-precio]');
+
+    const actualizarVistaArticulo = () => {
+        const nombreProducto = (nombre instanceof HTMLInputElement ? nombre.value.trim() : '')
+            || form.querySelector('#producto-nombre-lectura')?.value
+            || '';
+        const nombreVariante = form.querySelector('[name="nombre"]')?.value.trim() || '';
+        const calidad = form.querySelector('[name="calidad"]')?.value.trim() || 'Calidad';
+        const codigo = form.querySelector('[name="codigo"]')?.value.trim() || 'Código';
+        const precio = Number(form.querySelector('[name="precio"]')?.value || 0);
+
+        if (vistaNombre instanceof HTMLElement) {
+            vistaNombre.textContent = nombreProducto && nombreVariante
+                ? `${nombreProducto} — ${nombreVariante}`
+                : nombreProducto || nombreVariante || 'Nombre del artículo';
+        }
+        if (vistaDetalle instanceof HTMLElement) {
+            vistaDetalle.textContent = `${calidad} · ${codigo}`;
+        }
+        if (vistaPrecio instanceof HTMLElement) {
+            vistaPrecio.textContent = `Bs ${precio.toLocaleString('es-BO', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            })}`;
+        }
+    };
+
+    if (modo !== 'crear' || !(nombre instanceof HTMLInputElement)) {
+        form.querySelectorAll('[name="nombre"], [name="calidad"], [name="codigo"], [name="precio"]')
+            .forEach((campo) => {
+                campo.addEventListener('input', actualizarVistaArticulo);
+            });
+        actualizarVistaArticulo();
+
+        return;
+    }
+
+    const camposPorCategoria = plantilla
+        ? JSON.parse(plantilla.content.textContent || '{}')
+        : {};
+    const valoresIniciales = JSON.parse(
+        form.querySelector('[data-valores-especificacion-inicial]')?.content.textContent || '{}',
+    );
+    const productoInicial = JSON.parse(
+        form.querySelector('[data-producto-inicial]')?.content.textContent || 'null',
+    );
+
+    const renderizarEspecificaciones = (categoriaId, valores = {}) => {
+        if (!(especificaciones instanceof HTMLElement)) {
+            return;
+        }
+
+        especificaciones.replaceChildren();
+        const campos = camposPorCategoria[categoriaId] || [];
+
+        if (campos.length === 0) {
+            const vacio = document.createElement('p');
+            vacio.className = 'text-xs text-slate-500';
+            vacio.textContent = categoriaId
+                ? 'Esta categoría no tiene especificaciones configuradas.'
+                : 'Selecciona una categoría para mostrar sus campos.';
+            especificaciones.append(vacio);
+            return;
+        }
+
+        campos.forEach((campo) => {
+            const contenedor = document.createElement('div');
+            const etiqueta = document.createElement('label');
+            const id = `especificacion-${campo.id}`;
+            etiqueta.htmlFor = id;
+            etiqueta.className = 'mb-2 block text-xs font-semibold';
+            etiqueta.textContent = `${campo.nombre}${campo.unidad ? ` (${campo.unidad})` : ''}${campo.obligatorio ? ' (obligatorio)' : ''}`;
+
+            let entrada;
+            if (campo.tipo_dato === 'BOOLEANO') {
+                entrada = document.createElement('select');
+                [['', 'Sin especificar'], ['true', 'Sí'], ['false', 'No']].forEach(([valor, texto]) => {
+                    const opcion = document.createElement('option');
+                    opcion.value = valor;
+                    opcion.textContent = texto;
+                    entrada.append(opcion);
+                });
+            } else {
+                entrada = document.createElement('input');
+                entrada.type = {
+                    ENTERO: 'number',
+                    DECIMAL: 'number',
+                    FECHA: 'date',
+                }[campo.tipo_dato] || 'text';
+                if (campo.tipo_dato === 'ENTERO') entrada.step = '1';
+                if (campo.tipo_dato === 'DECIMAL') entrada.step = 'any';
+            }
+
+            entrada.id = id;
+            entrada.name = `especificaciones[${campo.id}]`;
+            entrada.value = valores[campo.id] || '';
+            entrada.className = 'h-11 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20';
+            contenedor.append(etiqueta, entrada);
+            especificaciones.append(contenedor);
+        });
+    };
+
+    const habilitarModoNuevo = () => {
+        productoSeleccionado = null;
+        idExistente.value = '';
+        form.action = form.dataset.createAction;
+        nombre.name = 'producto[nombre]';
+
+        if (categoria instanceof HTMLSelectElement) {
+            categoria.name = 'producto[id_categoria_producto]';
+            categoria.required = true;
+            categoria.disabled = false;
+        }
+        if (modelo instanceof HTMLInputElement) {
+            modelo.name = 'producto[modelo]';
+            modelo.readOnly = false;
+        }
+        if (descripcion instanceof HTMLTextAreaElement) {
+            descripcion.name = 'producto[descripcion]';
+            descripcion.readOnly = false;
+        }
+        if (equipos instanceof HTMLFieldSetElement) {
+            equipos.hidden = false;
+            equipos.querySelectorAll('input').forEach((checkbox) => {
+                checkbox.disabled = false;
+            });
+        }
+        if (compatibilidadExistente instanceof HTMLElement) compatibilidadExistente.hidden = true;
+        if (seleccionado instanceof HTMLElement) {
+            mostrarProductoSeleccionado(false);
+            seleccionado.textContent = '';
+        }
+        nombre.readOnly = false;
+        renderizarEspecificaciones(categoria?.value || '');
+    };
+
+    const elegirProducto = (producto, valores = {}) => {
+        productoSeleccionado = producto;
+        idExistente.value = String(producto.id);
+        form.action = form.dataset.existingActionTemplate.replace('__PRODUCTO__', producto.id);
+        nombre.value = producto.nombre;
+        nombre.readOnly = false;
+        nombre.removeAttribute('name');
+
+        if (categoria instanceof HTMLSelectElement) {
+            categoria.value = String(producto.id_categoria_producto);
+            categoria.removeAttribute('name');
+            categoria.required = false;
+            categoria.disabled = true;
+        }
+        if (modelo instanceof HTMLInputElement) {
+            modelo.value = producto.modelo || '';
+            modelo.removeAttribute('name');
+            modelo.readOnly = true;
+        }
+        if (descripcion instanceof HTMLTextAreaElement) {
+            descripcion.value = producto.descripcion || '';
+            descripcion.removeAttribute('name');
+            descripcion.readOnly = true;
+        }
+        if (equipos instanceof HTMLFieldSetElement) {
+            equipos.hidden = true;
+            equipos.querySelectorAll('input').forEach((checkbox) => {
+                checkbox.disabled = true;
+            });
+        }
+        if (compatibilidadExistente instanceof HTMLElement) {
+            compatibilidadExistente.hidden = false;
+        }
+        if (seleccionado instanceof HTMLElement) {
+            seleccionado.textContent = `Se agregará una variante a «${producto.nombre}». Los datos compartidos y compatibilidades no cambiarán.`;
+            mostrarProductoSeleccionado(true);
+        }
+        mostrarSugerencias(false);
+        renderizarEspecificaciones(String(producto.id_categoria_producto), valores);
+        actualizarVistaArticulo();
+    };
+
+    categoria?.addEventListener('change', () => {
+        renderizarEspecificaciones(categoria.value, valoresIniciales);
+    });
+
+    if (productoInicial) {
+        elegirProducto(productoInicial, valoresIniciales);
+    } else {
+        renderizarEspecificaciones(categoria?.value || '', valoresIniciales);
+    }
+
+    nombre.addEventListener('input', () => {
+        const texto = nombre.value.trim();
+        const version = ++secuencia;
+        window.clearTimeout(temporizador);
+        habilitarModoNuevo();
+
+        if (sugerencias instanceof HTMLElement) {
+            sugerencias.replaceChildren();
+            mostrarSugerencias(false);
+        }
+
+        if (texto.length < 2) return;
+
+        temporizador = window.setTimeout(async () => {
+            try {
+                const url = new URL(form.dataset.sugerenciasUrl, window.location.origin);
+                url.searchParams.set('nombre', texto);
+                const respuesta = await fetch(url, {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                if (!respuesta.ok) return;
+                const productos = await respuesta.json();
+                if (version !== secuencia || nombre.value.trim() !== texto) return;
+
+                sugerencias.replaceChildren();
+                if (productos.length > 0) {
+                    const titulo = document.createElement('li');
+                    titulo.className = 'px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500';
+                    titulo.textContent = 'Coincidencias existentes';
+                    sugerencias.append(titulo);
+                }
+                productos.forEach((producto) => {
+                    const opcion = document.createElement('li');
+                    const boton = document.createElement('button');
+                    boton.type = 'button';
+                    boton.role = 'option';
+                    boton.className = 'w-full rounded-md px-3 py-2 text-left hover:bg-blue-50 focus:bg-blue-50 focus:outline-none';
+
+                    const nombreProducto = document.createElement('span');
+                    nombreProducto.className = 'block text-xs font-semibold text-slate-900';
+                    nombreProducto.textContent = producto.nombre;
+
+                    const detalleProducto = document.createElement('span');
+                    detalleProducto.className = 'mt-1 block text-[11px] text-slate-500';
+                    detalleProducto.textContent = [
+                        producto.modelo ? `Modelo ${producto.modelo}` : null,
+                        `Categoría ${producto.categoria}`,
+                    ].filter(Boolean).join(' · ');
+
+                    const seleccionarTexto = document.createElement('span');
+                    seleccionarTexto.className = 'mt-2 block text-xs font-semibold text-blue-700';
+                    seleccionarTexto.textContent = 'Seleccionar producto →';
+                    boton.append(nombreProducto, detalleProducto, seleccionarTexto);
+                    boton.addEventListener('click', () => elegirProducto(producto));
+                    opcion.append(boton);
+                    sugerencias.append(opcion);
+                });
+                mostrarSugerencias(productos.length > 0);
+            } catch {
+                if (version === secuencia) {
+                    mostrarSugerencias(false);
+                }
+            }
+        }, 500);
+    });
+
+    document.addEventListener('click', (event) => {
+        if (sugerencias instanceof HTMLElement
+            && !sugerencias.contains(event.target)
+            && event.target !== nombre) {
+            mostrarSugerencias(false);
+        }
+    });
+
+    form.addEventListener('submit', (event) => {
+        if (productoSeleccionado) {
+            if (categoria instanceof HTMLSelectElement) categoria.disabled = false;
+        }
+        const input = form.querySelector('[data-imagenes-input]');
+        const existentes = Number(form.querySelector('[data-imagenes-conteo]')?.textContent.match(/\d+/)?.[0] || 0);
+        if (input instanceof HTMLInputElement && input.files && existentes + input.files.length > 5) {
+            event.preventDefault();
+            window.alert('Cada variante puede tener como máximo cinco fotografías.');
+        }
+    });
+
+    form.querySelectorAll('[name="nombre"], [name="calidad"], [name="codigo"], [name="precio"]')
+        .forEach((campo) => {
+            campo.addEventListener('input', actualizarVistaArticulo);
+        });
+
+    nombre.addEventListener('input', actualizarVistaArticulo);
+    actualizarVistaArticulo();
+
+    if (equipos instanceof HTMLFieldSetElement) {
+        const buscarEquipo = equipos.querySelector('[data-equipo-buscar]');
+        const listaEquipos = equipos.querySelector('[data-equipo-lista]');
+        const chips = equipos.querySelector('[data-equipo-seleccionados]');
+
+        const actualizarEquipos = () => {
+            if (!(chips instanceof HTMLElement)) return;
+            chips.replaceChildren();
+
+            equipos.querySelectorAll('input[name="compatibilidad[]"]:checked').forEach((checkbox) => {
+                const etiqueta = checkbox.closest('label');
+                const nombreEquipo = etiqueta?.querySelector('[data-equipo-nombre]')?.textContent?.trim();
+                if (!nombreEquipo) return;
+
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-2 text-[11px] text-blue-700';
+                const texto = document.createElement('span');
+                texto.textContent = nombreEquipo;
+                const quitar = document.createElement('button');
+                quitar.type = 'button';
+                quitar.className = 'font-bold focus:outline-2 focus:outline-offset-2 focus:outline-blue-600';
+                quitar.setAttribute('aria-label', `Quitar ${nombreEquipo}`);
+                quitar.textContent = '×';
+                quitar.addEventListener('click', () => {
+                    checkbox.checked = false;
+                    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                chip.append(texto, quitar);
+                chips.append(chip);
+            });
+        };
+
+        buscarEquipo?.addEventListener('input', () => {
+            const texto = buscarEquipo.value.trim().toLocaleLowerCase();
+            listaEquipos?.querySelectorAll('[data-equipo-opcion]').forEach((opcion) => {
+                opcion.hidden = !opcion.textContent.toLocaleLowerCase().includes(texto);
+            });
+        });
+        equipos.querySelectorAll('input[name="compatibilidad[]"]').forEach((checkbox) => {
+            checkbox.addEventListener('change', actualizarEquipos);
+        });
+        actualizarEquipos();
+    }
+});
+
+document.querySelectorAll('[data-imagenes-input]').forEach((input) => {
+    if (!(input instanceof HTMLInputElement)) return;
+
+    const preview = input.form?.querySelector('[data-imagenes-preview]');
+    const contador = input.form?.querySelector('[data-imagenes-conteo]');
+    const imagenPrincipal = input.form?.querySelector('[data-imagen-principal]');
+    let urlsPreview = [];
+
+    const actualizarContador = () => {
+        if (!(contador instanceof HTMLElement)) return;
+        const existentes = Number(contador.dataset.imagenesExistentes || 0);
+        const eliminadas = input.form?.querySelectorAll('[name="imagenes_eliminar[]"]:checked').length || 0;
+        const agregadas = input.files?.length || 0;
+        contador.textContent = `${existentes - eliminadas + agregadas} de 5 fotografías`;
+    };
+
+    input.addEventListener('change', () => {
+        if (!(preview instanceof HTMLElement)) return;
+        preview.replaceChildren();
+        urlsPreview.forEach((url) => URL.revokeObjectURL(url));
+        urlsPreview = Array.from(input.files || []).map((archivo) => URL.createObjectURL(archivo));
+
+        if (imagenPrincipal instanceof HTMLElement) {
+            imagenPrincipal.replaceChildren();
+            const archivoPrincipal = input.files?.[0];
+
+            if (archivoPrincipal && urlsPreview[0]) {
+                const imagen = document.createElement('img');
+                imagen.src = urlsPreview[0];
+                imagen.alt = `Vista previa: ${archivoPrincipal.name}`;
+                imagen.className = 'size-full object-contain';
+                imagenPrincipal.append(imagen);
+            } else {
+                const placeholder = document.createElement('span');
+                placeholder.className = 'text-xs text-slate-400';
+                placeholder.textContent = 'Vista previa de la fotografía';
+                imagenPrincipal.append(placeholder);
+            }
+        }
+
+        Array.from(input.files || []).forEach((archivo, indice) => {
+            if (!archivo.type.startsWith('image/')) return;
+            const imagen = document.createElement('img');
+            imagen.src = urlsPreview[indice];
+            imagen.alt = `Vista previa: ${archivo.name}`;
+            imagen.className = 'aspect-square w-full rounded-lg border border-slate-200 object-contain';
+            preview.append(imagen);
+        });
+        actualizarContador();
+    });
+
+    input.form?.querySelectorAll('[name="imagenes_eliminar[]"]').forEach((checkbox) => {
+        checkbox.addEventListener('change', actualizarContador);
+    });
+
+    actualizarContador();
+});
+
+document.querySelectorAll('[data-admin-search-form]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+
+    const input = form.querySelector('[data-admin-search-input]');
+    const status = form.querySelector('[data-admin-search-status]');
+    const tipo = form.dataset.adminSearchForm;
+    const tipoResultado = {
+        categorias: ['categoría', 'categorías'],
+        campos: ['campo', 'campos'],
+        equipos: ['equipo', 'equipos'],
+        marcas: ['marca', 'marcas'],
+        personal: ['cuenta de personal', 'cuentas de personal'],
+    }[tipo] || [tipo, tipo];
+    let temporizador = null;
+    let secuencia = 0;
+
+    if (!(input instanceof HTMLInputElement) || !(status instanceof HTMLElement)) return;
+
+    const submit = form.querySelector('[data-admin-search-submit]');
+    if (submit instanceof HTMLElement) submit.classList.add('hidden');
+
+    const actualizarUrl = (url = null) => {
+        const destino = url || new URL(form.action, window.location.origin);
+
+        if (!url) {
+            destino.search = new URLSearchParams(new FormData(form)).toString();
+        }
+
+        const destinoHistorial = `${destino.pathname}${destino.search}${destino.hash}`;
+        const urlActual = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+        if (destinoHistorial !== urlActual) {
+            window.history.pushState({}, '', destinoHistorial);
+        }
+    };
+
+    const buscar = async (version, urlDestino = null, actualizarHistorial = true) => {
+        const selector = `[data-admin-search-results="${tipo}"]`;
+        const resultadosActuales = document.querySelector(selector);
+        const url = urlDestino || new URL(form.action, window.location.origin);
+
+        if (!urlDestino) {
+            url.search = new URLSearchParams(new FormData(form)).toString();
+        }
+
+        if (resultadosActuales instanceof HTMLElement) {
+            resultadosActuales.setAttribute('aria-busy', 'true');
+        }
+        status.setAttribute('role', 'status');
+        status.classList.remove('text-red-700');
+        status.classList.add('text-slate-500');
+        status.textContent = 'Buscando...';
+
+        try {
+            const respuesta = await fetch(url, {
+                headers: {
+                    Accept: 'text/html',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
+
+            if (!respuesta.ok) {
+                throw new Error('La búsqueda no pudo completarse.');
+            }
+
+            const html = await respuesta.text();
+
+            if (version !== secuencia) return;
+
+            const documento = new DOMParser().parseFromString(html, 'text/html');
+            const resultadosNuevos = documento.querySelector(selector);
+            const resultadosVisibles = document.querySelector(selector);
+
+            if (!(resultadosNuevos instanceof HTMLElement)
+                || !(resultadosVisibles instanceof HTMLElement)) {
+                throw new Error('La respuesta no contiene resultados de búsqueda.');
+            }
+
+            const cantidad = Number(resultadosNuevos.dataset.resultCount || 0);
+            resultadosVisibles.removeAttribute('aria-busy');
+            resultadosVisibles.replaceWith(resultadosNuevos);
+            status.classList.remove('text-red-700');
+            status.classList.add('text-slate-500');
+            status.textContent = cantidad === 0
+                ? `No se encontraron ${tipoResultado[1]}.`
+                : `Se encontraron ${cantidad} ${cantidad === 1
+                    ? tipoResultado[0]
+                    : tipoResultado[1]}.`;
+
+            if (actualizarHistorial) {
+                actualizarUrl(url);
+            }
+        } catch {
+            if (version !== secuencia) return;
+
+            document.querySelector(selector)?.removeAttribute('aria-busy');
+            status.setAttribute('role', 'alert');
+            status.classList.remove('text-slate-500');
+            status.classList.add('text-red-700');
+            status.textContent = 'No se pudo actualizar la búsqueda. Intenta de nuevo.';
+        }
+    };
+
+    const programarBusqueda = () => {
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        status.setAttribute('role', 'status');
+        status.classList.remove('text-red-700');
+        status.classList.add('text-slate-500');
+        status.textContent = 'La búsqueda se actualizará tras 0.5 segundos de inactividad.';
+
+        const version = secuencia;
+        temporizador = window.setTimeout(() => buscar(version), 500);
+    };
+
+    input.addEventListener('input', programarBusqueda);
+    document.addEventListener('change', (evento) => {
+        const filtro = evento.target;
+
+        if (!(filtro instanceof HTMLSelectElement)
+            || filtro.form !== form
+            || !filtro.matches('[data-admin-search-filter]')) {
+            return;
+        }
+
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        buscar(secuencia);
+    });
+
+    document.addEventListener('click', (evento) => {
+        if (!(evento.target instanceof Element)) return;
+
+        const enlace = evento.target.closest(
+            `[data-admin-search-results="${tipo}"] a[href]`,
+        );
+
+        if (!(enlace instanceof HTMLAnchorElement)) return;
+
+        const url = new URL(enlace.href, window.location.origin);
+        const accion = new URL(form.action, window.location.origin);
+
+        if (url.origin !== window.location.origin
+            || url.pathname !== accion.pathname
+            || !url.searchParams.has('page')) {
+            return;
+        }
+
+        evento.preventDefault();
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        buscar(secuencia, url);
+    });
+
+    form.addEventListener('submit', (evento) => {
+        evento.preventDefault();
+        programarBusqueda();
+    });
+
+    window.addEventListener('popstate', () => {
+        const url = new URL(window.location.href);
+        const accion = new URL(form.action, window.location.origin);
+
+        if (url.origin !== accion.origin || url.pathname !== accion.pathname) return;
+
+        const pestana = Array.from(form.elements)
+            .find((control) => control instanceof HTMLInputElement && control.name === 'tab');
+
+        if (pestana instanceof HTMLInputElement
+            && url.searchParams.get('tab') !== pestana.value) {
+            window.location.reload();
+            return;
+        }
+
+        Array.from(form.elements).forEach((control) => {
+            if (!(control instanceof HTMLInputElement)
+                && !(control instanceof HTMLSelectElement)) {
+                return;
+            }
+
+            if (control.name === '') return;
+
+            const valor = url.searchParams.get(control.name);
+
+            if (control instanceof HTMLSelectElement) {
+                control.value = valor ?? (control.name === 'por_pagina' ? '10' : 'todos');
+                return;
+            }
+
+            if (control.type !== 'hidden') {
+                control.value = valor ?? '';
+            }
+        });
+
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        buscar(secuencia, url, false);
+    });
+});
