@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\PerfilController;
 use App\Http\Controllers\Auth\RegistroController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\Vendedor\CatalogoController;
+use App\Http\Controllers\Vendedor\InventarioController;
 use App\Http\Controllers\Vendedor\VarianteProductoController;
 use Illuminate\Support\Facades\Route;
 
@@ -142,4 +143,10 @@ Route::prefix('vendedor')
         )
             ->scopeBindings()
             ->name('variantes.reactivar');
+
+        Route::get('/inventario', [InventarioController::class, 'index'])
+            ->name('inventario.index');
+        Route::post('/inventario/{variante}/movimientos', [InventarioController::class, 'store'])
+            ->whereNumber('variante')
+            ->name('inventario.movimientos.store');
     });

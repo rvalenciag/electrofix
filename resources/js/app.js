@@ -794,3 +794,308 @@ document.querySelectorAll('[data-admin-search-form]').forEach((form) => {
         buscar(secuencia, url, false);
     });
 });
+
+document.querySelectorAll('[data-inventario-listado]').forEach((listado) => {
+    const obtenerFormulario = () => listado.querySelector('[data-inventario-filtros]');
+    const estado = document.querySelector('[data-inventario-estado]');
+    let temporizador = null;
+    let secuencia = 0;
+
+    if (!(obtenerFormulario() instanceof HTMLFormElement)
+        || !(estado instanceof HTMLElement)) {
+        return;
+    }
+
+    const urlDesdeFiltros = () => {
+        const formulario = obtenerFormulario();
+
+        if (!(formulario instanceof HTMLFormElement)) {
+            return new URL(window.location.href);
+        }
+
+        const url = new URL(formulario.action, window.location.origin);
+        new FormData(formulario).forEach((valor, clave) => {
+            const texto = String(valor).trim();
+
+            if (texto !== '') {
+                url.searchParams.set(clave, texto);
+            } else {
+                url.searchParams.delete(clave);
+            }
+        });
+        url.searchParams.delete('page');
+
+        return url;
+    };
+
+    const ocultarAplicarSinJavaScript = () => {
+        const boton = listado.querySelector('[data-inventario-aplicar]');
+
+        if (boton instanceof HTMLElement) {
+            boton.classList.add('hidden');
+        }
+    };
+
+    const actualizarListado = async (url, agregarHistorial = true, conservarFoco = false) => {
+        const version = ++secuencia;
+        const activo = conservarFoco ? document.activeElement : null;
+        const idActivo = activo instanceof HTMLElement ? activo.id : '';
+        const inicioSeleccion = activo instanceof HTMLInputElement
+            ? activo.selectionStart
+            : null;
+
+        listado.setAttribute('aria-busy', 'true');
+        estado.setAttribute('role', 'status');
+        estado.textContent = 'Actualizando inventario…';
+
+        try {
+            const respuesta = await fetch(url, {
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'text/html',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            if (!respuesta.ok) {
+                throw new Error('No se pudo actualizar el inventario.');
+            }
+
+            const documento = new DOMParser().parseFromString(
+                await respuesta.text(),
+                'text/html',
+            );
+            const nuevoListado = documento.querySelector('[data-inventario-listado]');
+
+            if (!(nuevoListado instanceof HTMLElement) || version !== secuencia) {
+                return;
+            }
+
+            listado.innerHTML = nuevoListado.innerHTML;
+            ocultarAplicarSinJavaScript();
+
+            if (agregarHistorial) {
+                window.history.pushState({}, '', url);
+            }
+
+            estado.setAttribute('role', 'status');
+            estado.textContent = 'Inventario actualizado.';
+
+            if (conservarFoco && idActivo) {
+                const reemplazo = document.getElementById(idActivo);
+
+                if (reemplazo instanceof HTMLElement) {
+                    reemplazo.focus();
+
+                    if (reemplazo instanceof HTMLInputElement && inicioSeleccion !== null) {
+                        reemplazo.setSelectionRange(inicioSeleccion, inicioSeleccion);
+                    }
+                }
+            }
+        } catch {
+            if (version === secuencia) {
+                estado.setAttribute('role', 'alert');
+                estado.textContent = 'No se pudo actualizar el inventario. Intenta de nuevo.';
+            }
+        } finally {
+            if (version === secuencia) {
+                listado.removeAttribute('aria-busy');
+            }
+        }
+    };
+
+    ocultarAplicarSinJavaScript();
+
+    listado.addEventListener('input', (evento) => {
+        if (!(evento.target instanceof HTMLInputElement)
+            || !evento.target.matches('[data-inventario-buscar]')) {
+            return;
+        }
+
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        estado.setAttribute('role', 'status');
+        estado.textContent = 'La búsqueda se actualizará tras 0.5 segundos de inactividad.';
+        temporizador = window.setTimeout(() => {
+            actualizarListado(urlDesdeFiltros(), true, true);
+        }, 500);
+    });
+
+    listado.addEventListener('change', (evento) => {
+        if (!(evento.target instanceof HTMLSelectElement)
+            || (!evento.target.matches('[data-inventario-filtro]')
+                && evento.target.name !== 'por_pagina')) {
+            return;
+        }
+
+        window.clearTimeout(temporizador);
+        actualizarListado(urlDesdeFiltros(), true, true);
+    });
+
+    listado.addEventListener('submit', (evento) => {
+        if (evento.target !== obtenerFormulario()) return;
+
+        evento.preventDefault();
+        window.clearTimeout(temporizador);
+        actualizarListado(urlDesdeFiltros(), true, true);
+    });
+
+    listado.addEventListener('click', (evento) => {
+        if (!(evento.target instanceof Element)) return;
+
+        const enlace = evento.target.closest('[data-inventario-paginacion] a[href]');
+
+        if (!(enlace instanceof HTMLAnchorElement)) return;
+
+        const destino = new URL(enlace.href, window.location.origin);
+
+        if (destino.origin !== window.location.origin
+            || destino.pathname !== window.location.pathname) {
+            return;
+        }
+
+        evento.preventDefault();
+        window.clearTimeout(temporizador);
+        actualizarListado(destino);
+    });
+
+    window.addEventListener('popstate', () => {
+        window.clearTimeout(temporizador);
+        actualizarListado(new URL(window.location.href), false);
+    });
+});
+
+document.querySelectorAll('[data-inventario-movimiento]').forEach((formulario) => {
+    if (!(formulario instanceof HTMLFormElement)) return;
+
+    const campos = [...formulario.querySelectorAll('[data-inventario-campo]')];
+    const resultado = formulario.querySelector('[data-inventario-stock-resultante]');
+    const resumen = formulario.querySelector('[data-inventario-resumen]');
+    const ingresoVendible = formulario.querySelector('[data-inventario-ingreso-vendible]');
+    const numeroMovimientos = formulario.querySelector('[data-inventario-numero-movimientos]');
+    const validacion = formulario.querySelector('[data-inventario-validacion]');
+    const boton = formulario.querySelector('[data-inventario-confirmar]');
+
+    if (campos.length !== 4
+        || !(resultado instanceof HTMLElement)
+        || !(resumen instanceof HTMLElement)
+        || !(ingresoVendible instanceof HTMLElement)
+        || !(numeroMovimientos instanceof HTMLElement)
+        || !(validacion instanceof HTMLElement)
+        || !(boton instanceof HTMLButtonElement)) {
+        return;
+    }
+
+    const actualizarPrevisualizacion = () => {
+        const cantidades = Object.fromEntries(campos.map((campo) => [
+            campo.dataset.inventarioCampo,
+            campo.value === '' ? NaN : Number(campo.value),
+        ]));
+        const stock = Number(formulario.dataset.stockActual || 0);
+        const disponible = Number(formulario.dataset.disponible || 0);
+        const qrVencido = formulario.dataset.qrVencido === 'true';
+        const { unidades_recibidas: recibidas, danadas_entrega: danadas, ajuste, merma_existente: merma } = cantidades;
+        const enterosValidos = campos.every((campo) => campo.validity.valid)
+            && Object.values(cantidades).every((valor) => Number.isSafeInteger(valor));
+        const danadasValidas = enterosValidos && recibidas >= 0 && danadas >= 0 && danadas <= recibidas;
+        const hayMovimiento = enterosValidos && Object.values(cantidades).some((valor) => valor !== 0);
+        const disminucion = merma + Math.max(0, -ajuste);
+        const stockResultante = stock + recibidas - danadas + ajuste - merma;
+        const movimientos = [
+            recibidas !== 0,
+            danadas !== 0,
+            ajuste !== 0,
+            merma !== 0,
+        ].filter(Boolean).length;
+        const valido = enterosValidos
+            && danadasValidas
+            && hayMovimiento
+            && stockResultante >= Number(formulario.dataset.qrPendiente || 0)
+            && stockResultante <= 2147483647
+            && disminucion <= disponible
+            && (!qrVencido || disminucion === 0);
+        const mensajeValidacion = !enterosValidos
+            ? 'Completa cada campo con un número entero dentro del rango permitido.'
+            : danadas > recibidas
+                ? 'Las unidades dañadas no pueden superar las unidades recibidas.'
+                : !hayMovimiento
+                    ? 'Ingresa al menos un movimiento distinto de cero.'
+                    : qrVencido && disminucion > 0
+                        ? 'Hay un QR vencido pendiente de conciliación; no se permiten disminuciones.'
+                        : disminucion > disponible
+                            ? 'La merma y el ajuste negativo superan la disponibilidad anterior.'
+                            : stockResultante < Number(formulario.dataset.qrPendiente || 0)
+                                ? 'El resultado dejaría unidades comprometidas sin stock.'
+                                : stockResultante > 2147483647
+                                    ? 'El resultado supera el límite máximo de stock.'
+                                    : '';
+
+        ingresoVendible.textContent = `Ingreso vendible de esta entrega: ${
+            enterosValidos && danadas <= recibidas ? recibidas - danadas : '—'
+        } unidades`;
+        resultado.textContent = valido ? `${stockResultante} unidades` : 'Revisa los valores ingresados';
+        resumen.textContent = `${stock} + ${recibidas || 0} − ${danadas || 0} + ${ajuste || 0} − ${merma || 0} = ${
+            valido ? stockResultante : '—'
+        }`;
+        numeroMovimientos.textContent = `${movimientos} movimiento${movimientos === 1 ? '' : 's'} se ${
+            movimientos === 1 ? 'creará' : 'crearán'
+        }.`;
+        validacion.textContent = mensajeValidacion;
+        boton.disabled = !valido;
+    };
+
+    campos.forEach((campo) => campo.addEventListener('input', actualizarPrevisualizacion));
+    actualizarPrevisualizacion();
+
+    formulario.addEventListener('submit', async (evento) => {
+        evento.preventDefault();
+        if (boton.disabled) return;
+
+        boton.disabled = true;
+        boton.textContent = 'Guardando…';
+
+        try {
+            const respuesta = await fetch(formulario.action, {
+                method: 'POST',
+                body: new FormData(formulario),
+                credentials: 'same-origin',
+                headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const html = await respuesta.text();
+            const documento = new DOMParser().parseFromString(html, 'text/html');
+            const nuevoListado = documento.querySelector('[data-inventario-listado]');
+            const formularioConErrores = documento.querySelector('#dialog-movimiento-inventario');
+            const listado = document.querySelector('[data-inventario-listado]');
+            const url = new URL(respuesta.url, window.location.origin);
+
+            if (formularioConErrores) {
+                const mensaje = formularioConErrores.querySelector('[role="alert"]')?.textContent?.trim();
+                throw new Error(mensaje || 'Revisa los datos ingresados antes de guardar.');
+            }
+
+            if (!respuesta.ok || !nuevoListado || !listado) {
+                const mensaje = documento.querySelector('[role="alert"]')?.textContent?.trim();
+                throw new Error(mensaje || 'No se pudieron guardar los movimientos.');
+            }
+
+            listado.innerHTML = nuevoListado.innerHTML;
+            window.history.pushState({}, '', url);
+            const estado = document.querySelector('[data-inventario-estado]');
+            if (estado instanceof HTMLElement) {
+                estado.setAttribute('role', 'status');
+                estado.textContent = 'Movimientos guardados correctamente. Inventario actualizado.';
+            }
+            document.querySelector('#dialog-movimiento-inventario')?.remove();
+        } catch (error) {
+            const estado = formulario.querySelector('[data-inventario-error]');
+            if (estado instanceof HTMLElement) {
+                estado.textContent = error instanceof Error
+                    ? error.message
+                    : 'No se pudieron guardar los movimientos.';
+                estado.hidden = false;
+            }
+            boton.disabled = false;
+            boton.textContent = 'Guardar movimientos';
+        }
+    });
+});

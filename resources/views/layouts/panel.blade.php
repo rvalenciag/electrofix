@@ -28,6 +28,17 @@
                     >
                         Catálogo
                     </a>
+                    <a
+                        href="{{ route('vendedor.inventario.index') }}"
+                        @class([
+                            'mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold',
+                            'bg-blue-700 text-white' => request()->routeIs('vendedor.inventario.*'),
+                            'text-slate-300 hover:bg-slate-800' => ! request()->routeIs('vendedor.inventario.*'),
+                        ])
+                        @if (request()->routeIs('vendedor.inventario.*')) aria-current="page" @endif
+                    >
+                        Inventario
+                    </a>
                 </nav>
 
                 @if (auth()->user()->rol === 'ADMINISTRADOR')
