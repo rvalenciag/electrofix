@@ -7,7 +7,12 @@
         $compra = $pedido->compra;
         $pago = $pedido->pago;
         $pendiente = $compra->estado === 'PENDIENTE_PAGO' && $pago?->estado === 'PENDIENTE';
-        $montoCentavos = (int) round((float) ($pago?->monto ?? 0) * 100);
+        $reserva = (float) $compra->anticipo > 0;
+        $expirado = $pedido->qr_expirado;
+        $vencimiento = $pendiente
+            ? \Illuminate\Support\Carbon::parse($pago->fecha_vencimiento_qr)
+            : null;
+        $esperaAdicional = $pendiente && now()->greaterThanOrEqualTo($vencimiento);
         $qrSimulacion = [
             '#######...#.#....#....#######',
             '#.....#.#.#........#..#.....#',
@@ -41,116 +46,283 @@
         ];
     @endphp
     <section
-        class="mx-auto max-w-4xl px-5 py-10"
+        class="mx-auto -mb-10 max-w-[1440px] px-5 pb-[30px] pt-6 sm:px-8 lg:px-[76px]"
         @if ($pendiente)
             data-pago-pendiente
+            data-reserva="{{ $reserva ? 'true' : 'false' }}"
             data-estado-url="{{ route('tienda.carrito.pagos.estado', $compra->id) }}"
-            data-vencimiento="{{ \Illuminate\Support\Carbon::parse($pago->fecha_vencimiento_qr)->toIso8601String() }}"
+            data-vencimiento="{{ $vencimiento->toIso8601String() }}"
             data-servidor="{{ now()->toIso8601String() }}"
         @endif
     >
         @if (session('estado'))
-            <p class="mb-5 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900" role="status">
+            <p class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" role="status">
                 {{ session('estado') }}
             </p>
         @endif
         @if ($errors->any())
-            <p class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900" role="alert">
+            <p class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">
                 {{ $errors->first() }}
             </p>
         @endif
-        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <p class="text-sm font-semibold uppercase tracking-wide text-blue-700">Pedido #{{ $compra->id }}</p>
-            <h1 class="mt-2 text-3xl font-bold">
-                {{ $pendiente ? 'Pago QR pendiente' : ($compra->estado === 'PENDIENTE' ? 'Pedido confirmado' : 'Estado del pedido') }}
+        <nav class="text-xs leading-5 text-slate-500" aria-label="Ruta de navegación">
+            Inicio&nbsp; / &nbsp;Carrito&nbsp; / &nbsp;Finalizar compra&nbsp; / &nbsp;Pago
+        </nav>
+        <header class="mt-3">
+            <h1 class="text-[30px] font-bold leading-9 text-slate-900">
+                {{ $expirado ? 'No pudimos confirmar tu pago' : ($compra->estado === 'PENDIENTE' ? 'Pedido confirmado' : 'Pago mediante QR') }}
             </h1>
-            <p class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
-                SIMULACIÓN — no se realiza ningún cobro real.
+            <p class="mt-1 text-sm leading-5 text-slate-500" data-pago-subtitulo>
+                @if ($expirado)
+                    El plazo para pagar terminó sin confirmación.
+                @elseif ($esperaAdicional)
+                    El QR venció. El banco puede confirmar el pago durante 2 minutos más.
+                @elseif ($pendiente)
+                    {{ $reserva ? 'Escanea el QR para pagar el anticipo de tu reserva.' : 'Escanea el código desde tu aplicación bancaria y confirma el pago.' }}
+                @else
+                    Consulta el estado de tu pedido.
+                @endif
             </p>
-            <p class="mt-4 text-sm text-slate-600">
-                Estado: <strong data-estado-compra>{{ str_replace('_', ' ', $compra->estado) }}</strong>
-                · Pago: <strong data-estado-pago>{{ $pago?->estado ?? 'No disponible' }}</strong>
-            </p>
+        </header>
 
-            <ul class="mt-6 divide-y divide-slate-200 border-y border-slate-200">
-                @foreach ($pedido->detalles as $detalle)
-                    <li class="flex justify-between gap-4 py-3">
-                        <span>{{ $detalle->nombre }} × {{ $detalle->cantidad }}</span>
-                        <span class="font-semibold">Bs {{ number_format((float) $detalle->precio_unitario * $detalle->cantidad, 2, ',', '.') }}</span>
-                    </li>
-                @endforeach
-            </ul>
-            <p class="mt-5 flex justify-between text-lg font-bold">
-                <span>{{ (float) $compra->anticipo > 0 ? 'Anticipo simulado' : 'Pago simulado' }}</span>
-                <span>Bs {{ number_format((float) ($pago?->monto ?? 0), 2, ',', '.') }}</span>
-            </p>
-            @if ((float) $compra->anticipo > 0)
-                <p class="mt-3 flex justify-between text-sm font-semibold text-slate-700">
-                    <span>Saldo pendiente</span>
-                    <span>Bs {{ number_format((float) $compra->total - (float) $compra->anticipo, 2, ',', '.') }}</span>
-                </p>
-            @endif
-
-            @if ($pendiente)
-                <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
-                    <svg
-                        viewBox="0 0 37 37"
-                        width="240"
-                        height="240"
-                        role="img"
-                        aria-label="Código QR genérico de simulación, sin cobro real"
-                        class="mx-auto max-w-full rounded-lg border border-slate-200 bg-white"
-                        shape-rendering="crispEdges"
+        <div class="mt-[45px] grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+            <section
+                class="min-h-[518px] rounded-[15px] border border-slate-300 bg-white p-6 shadow-[0_4px_13px_rgba(15,23,42,0.07)]
+                    lg:sticky lg:top-[95px] lg:self-start"
+            >
+                <h2 class="flex items-center gap-3 text-[19px] font-bold leading-6 text-slate-900">
+                    <img
+                        src="{{ asset('images/iconos/pago-qr-diseno.svg') }}"
+                        alt=""
+                        width="24"
+                        height="24"
                     >
-                        <rect width="37" height="37" fill="white"></rect>
-                        @foreach ($qrSimulacion as $fila => $contenido)
-                            @for ($columna = 0; $columna < strlen($contenido); $columna++)
-                                @if ($contenido[$columna] === '#')
-                                    <rect x="{{ $columna + 4 }}" y="{{ $fila + 4 }}" width="1" height="1" fill="#0f172a"></rect>
-                                @endif
-                            @endfor
-                        @endforeach
-                    </svg>
-                    <p class="mt-3 font-semibold">QR genérico de simulación</p>
-                    <p class="mt-2 text-sm text-slate-600">
-                        Este código solo contiene un aviso de simulación. No identifica el pedido ni permite pagar.
+                    <span data-pago-titulo>
+                        {{ $expirado ? 'Pago expirado' : ($esperaAdicional ? 'Esperando confirmación del pago' : ($pendiente ? 'Escanea este código' : 'Estado del pedido')) }}
+                    </span>
+                </h2>
+
+                @if ($pendiente && !$esperaAdicional)
+                    <div
+                        class="mx-auto mt-7 flex size-[350px] max-w-full items-center justify-center rounded-[15px] border border-slate-200 bg-white p-6"
+                        data-pago-qr
+                    >
+                        <svg
+                            viewBox="0 0 45 45"
+                            width="300"
+                            height="300"
+                            role="img"
+                            aria-label="Código QR genérico de simulación; no permite realizar pagos"
+                            class="max-w-full"
+                            shape-rendering="crispEdges"
+                        >
+                            <rect width="45" height="45" fill="white"></rect>
+                            @foreach ($qrSimulacion as $fila => $contenido)
+                                @for ($columna = 0; $columna < strlen($contenido); $columna++)
+                                    @if ($contenido[$columna] === '#')
+                                        <rect x="{{ $columna + 4 }}" y="{{ $fila + 2 }}" width="1" height="1" fill="#0f172a"></rect>
+                                    @endif
+                                @endfor
+                            @endforeach
+                        </svg>
+                    </div>
+                    <p class="mt-3 text-center text-xs text-slate-500" data-pago-qr-caption>
+                        QR de simulación: no se realiza ningún cobro real.
                     </p>
-                    <code class="mt-3 block break-all text-xs">SIMULACION-ELECTROFIX-{{ $compra->id }}-{{ $montoCentavos }}</code>
+                    <div
+                        class="mx-auto mt-7 flex h-[350px] max-w-full w-[350px] flex-col items-center justify-center rounded-[15px] border border-slate-200 bg-amber-50 text-center"
+                        data-pago-espera
+                        @if (!$esperaAdicional) hidden @endif
+                    >
+                        <p class="text-[17px] font-bold text-amber-600">QR vencido</p>
+                        <p class="mt-4 text-sm text-slate-700">Tiempo de verificación: hasta <span data-pago-espera-tiempo>02:00</span></p>
+                    </div>
+                @elseif ($esperaAdicional)
+                    <div class="mx-auto mt-7 flex h-[350px] max-w-full w-[350px] flex-col items-center justify-center rounded-[15px] border border-slate-200 bg-amber-50 text-center" data-pago-espera>
+                        <p class="text-[17px] font-bold text-amber-600">QR vencido</p>
+                        <p class="mt-4 text-sm text-slate-700">
+                            Tiempo de verificación: hasta <span data-pago-espera-tiempo>02:00</span>
+                        </p>
+                    </div>
+                @elseif ($expirado)
+                    <div class="mx-auto mt-7 flex h-[350px] max-w-full w-[350px] flex-col items-center justify-center rounded-[15px] border border-slate-200 bg-red-50 px-6 text-center">
+                        <p class="text-[17px] font-bold text-red-600">Pago expirado</p>
+                        <p class="mt-3 max-w-[220px] border-t border-red-100 pt-3 text-xs text-slate-700">
+                            Si pagaste, no vuelvas a hacerlo. Comunícate con la tienda para revisar tu operación.
+                        </p>
+                        <p class="mt-5 text-xs font-semibold text-slate-900">Pedido: {{ $compra->id }}</p>
+                        <p class="mt-3 text-xs text-slate-500">Contacto: teléfono de la tienda</p>
+                    </div>
+                @else
+                    <div class="mx-auto mt-7 flex h-[350px] max-w-full w-[350px] items-center justify-center rounded-[15px] border border-slate-200 bg-white text-center">
+                        <p class="px-6 text-sm text-slate-600">
+                            Pedido confirmado. Este estado proviene de una simulación y no representa dinero recibido.
+                        </p>
+                    </div>
+                @endif
+            </section>
+
+            <section class="relative min-h-[518px] rounded-[15px] border border-slate-300 bg-white p-6 shadow-[0_4px_13px_rgba(15,23,42,0.07)]">
+                <h2 class="flex items-center gap-3 text-[19px] font-bold leading-6 text-slate-900">
+                    <img
+                        src="{{ asset('images/iconos/banco.svg') }}"
+                        alt=""
+                        width="24"
+                        height="24"
+                    >
+                    <span>Resumen del pago</span>
+                </h2>
+                <div class="mt-4 border-t border-slate-300"></div>
+
+                <dl class="mt-3 space-y-3 text-[13px]">
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Modalidad de compra</dt>
+                        <dd class="text-right font-semibold text-slate-900">
+                            {{ $reserva ? 'Reserva del 50 %' : 'Compra directa' }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Pedido</dt>
+                        <dd class="text-right font-semibold text-slate-900">
+                            PED-{{ str_pad((string) $compra->id, 6, '0', STR_PAD_LEFT) }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <div class="mt-4 border-t border-slate-200 pt-3">
+                    <h3 class="text-sm font-bold text-slate-900">Productos del pedido</h3>
+                    <div
+                        class="mt-2 grid grid-cols-[minmax(0,1fr)_42px_76px] gap-2 px-2 text-[10px] text-slate-500
+                            sm:grid-cols-[minmax(0,1fr)_54px_86px]"
+                    >
+                        <span>Artículo</span>
+                        <span class="text-center">Cant.</span>
+                        <span class="text-right">Subtotal</span>
+                    </div>
+                    <ul class="mt-1 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 px-2">
+                        @foreach ($pedido->detalles as $detalle)
+                            <li
+                                class="grid grid-cols-[minmax(0,1fr)_42px_76px] items-center gap-2 py-2 text-[11px]
+                                    sm:grid-cols-[minmax(0,1fr)_54px_86px] sm:text-xs"
+                            >
+                                <span class="min-w-0 break-words font-medium text-slate-900">
+                                    {{ $detalle->producto }} — {{ $detalle->nombre }}
+                                </span>
+                                <span class="text-center text-slate-500">x{{ $detalle->cantidad }}</span>
+                                <span class="text-right font-semibold text-slate-900">
+                                    Bs {{ number_format((float) $detalle->precio_unitario * (int) $detalle->cantidad, 2, ',', '.') }}
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
                 </div>
-                <p class="mt-5 rounded-lg bg-blue-50 p-4 text-sm font-semibold text-blue-900" role="status" aria-live="polite" data-pago-tiempo>
-                    Pago pendiente. Vigencia hasta {{ \Illuminate\Support\Carbon::parse($pago->fecha_vencimiento_qr)->format('d/m/Y H:i:s') }};
-                    después hay 2 minutos adicionales de espera. Actualiza la página para consultar el estado.
-                </p>
-                <div data-pago-acciones>
-                    <form method="POST" action="{{ route('tienda.carrito.pagos.confirmar', $compra->id) }}" class="mt-6">
-                        @csrf
-                        <button class="min-h-12 w-full rounded-lg bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700">
-                            Confirmar simulación de pago
-                        </button>
-                    </form>
-                    <form method="POST" action="{{ route('tienda.carrito.pagos.cancelar', $compra->id) }}" class="mt-3">
-                        @csrf
-                        <button class="min-h-11 w-full rounded-lg border border-slate-300 px-4 font-semibold text-slate-700 hover:bg-slate-50">
-                            Cancelar pedido antes de confirmar
-                        </button>
-                    </form>
+
+                <dl class="mt-3 space-y-2 text-xs">
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-slate-500">Total del pedido</dt>
+                        <dd class="font-semibold text-slate-900">
+                            Bs {{ number_format((float) $compra->total, 2, ',', '.') }}
+                        </dd>
+                    </div>
+                    @if ($reserva)
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-slate-500">Anticipo pagado</dt>
+                            <dd class="font-semibold text-slate-900">
+                                Bs {{ number_format((float) $compra->anticipo, 2, ',', '.') }}
+                            </dd>
+                        </div>
+                    @endif
+                </dl>
+
+                <div class="mt-3 border-t border-slate-300"></div>
+                <div class="pt-3 text-center">
+                    <p class="text-sm font-semibold text-slate-500" data-pago-importe-label>
+                        {{ $expirado ? 'Importe del intento expirado' : ($esperaAdicional ? 'Importe del intento de pago' : 'Importe a pagar ahora') }}
+                    </p>
+                    <p class="mt-2 text-[42px] font-bold leading-[50px] text-blue-600">
+                        Bs {{ number_format((float) ($pago?->monto ?? 0), 2, ',', '.') }}
+                    </p>
                 </div>
-                <a href="{{ route('tienda.carrito.pagos.show', $compra->id) }}" class="mt-4 inline-block text-sm font-semibold text-blue-700 underline">
+
+                @if ($pendiente)
+                    <div
+                        class="mt-6 rounded-[12px] bg-blue-50 px-4 py-4 text-center"
+                        data-pago-estado
+                    >
+                        <p class="flex items-center justify-center gap-3 text-sm font-semibold text-blue-600" role="status" aria-live="polite" data-pago-tiempo>
+                            <img
+                                src="{{ asset('images/iconos/en-espera.svg') }}"
+                                alt=""
+                                width="23"
+                                height="23"
+                            >
+                            <span data-pago-mensaje>
+                                Pago pendiente · {{ $esperaAdicional ? '02:00 para confirmar' : '05:00 para pagar' }}
+                            </span>
+                        </p>
+                        <p class="mt-2 text-xs text-slate-500" data-pago-ayuda>
+                            {{ $esperaAdicional ? 'No generes otro pago; se verificará la transacción.' : 'La confirmación del pago se mostrará automáticamente.' }}
+                        </p>
+                    </div>
+                @elseif ($expirado)
+                    <div class="mt-6 rounded-[12px] bg-red-50 px-4 py-5 text-center">
+                        <p class="text-sm font-semibold text-red-600">Pago expirado · pedido cancelado</p>
+                        <p class="mt-2 text-xs text-slate-500">Si ya pagaste, comunícate con la tienda.</p>
+                    </div>
+                @endif
+
+                @if ($pendiente)
+                    <div class="mt-4 flex flex-wrap justify-end gap-3" data-pago-acciones>
+                        <form method="POST" action="{{ route('tienda.carrito.pagos.confirmar', $compra->id) }}">
+                            @csrf
+                            <button
+                                type="submit"
+                                class="min-h-10 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
+                            >
+                                Confirmar simulación
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('tienda.carrito.pagos.cancelar', $compra->id) }}">
+                            @csrf
+                            <button
+                                type="submit"
+                                class="min-h-10 rounded-lg border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
+                            >
+                                Cancelar pedido
+                            </button>
+                        </form>
+                    </div>
+                @endif
+            </section>
+        </div>
+
+        @if ($pendiente && !$esperaAdicional)
+            <section
+                class="mt-6 min-h-[110px] rounded-[15px] border border-slate-300 bg-white px-5 py-4 shadow-[0_4px_13px_rgba(15,23,42,0.07)]"
+                data-pago-instrucciones
+            >
+                <h2 class="text-[17px] font-bold text-slate-900">¿Cómo realizar el pago?</h2>
+                <ol class="mt-2 grid grid-cols-1 gap-3 text-xs text-slate-900 sm:grid-cols-3">
+                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">1. Abre la aplicación de tu banco.</li>
+                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">2. Escanea el QR y confirma el importe.</li>
+                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">3. Regresa a esta pantalla para ver el resultado.</li>
+                </ol>
+            </section>
+        @endif
+
+        @if ($pendiente)
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                <a href="{{ route('tienda.carrito.pagos.show', $compra->id) }}" class="font-semibold text-blue-700 underline">
                     Actualizar estado
                 </a>
-            @elseif ($pedido->qr_expirado)
-                <p class="mt-5 rounded-lg bg-red-50 p-4 text-sm font-semibold text-red-800" role="alert">
-                    El plazo de confirmación terminó y el pedido fue cancelado.
-                    Si realizaste una transacción, comunícate con la tienda antes de volver a pagar.
-                </p>
-            @elseif ($compra->estado === 'PENDIENTE')
-                <p class="mt-5 rounded-lg bg-emerald-50 p-4 font-semibold text-emerald-800">
-                    Pedido confirmado. Este estado proviene de una simulación y no representa dinero recibido.
-                </p>
-            @endif
-            <a href="{{ route('tienda.catalogo.index') }}" class="mt-6 inline-block text-sm font-semibold text-blue-700 hover:underline">
+                <a href="{{ route('tienda.catalogo.index') }}" class="font-semibold text-blue-700 underline">
+                    Volver al catálogo
+                </a>
+            </div>
+        @elseif ($expirado)
+            <a href="{{ route('tienda.catalogo.index') }}" class="mt-4 inline-block text-sm font-semibold text-blue-700 underline">
                 Volver al catálogo
             </a>
-        </div>
+        @endif
     </section>
 @endsection

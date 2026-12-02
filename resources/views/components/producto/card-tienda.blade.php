@@ -6,7 +6,10 @@
     $url = route('tienda.catalogo.show', ['producto' => $producto->id, 'variante' => $variante->id]);
 @endphp
 
-<article class="overflow-hidden rounded-[14px] border border-slate-300 bg-white p-4 shadow-md">
+<article
+    class="overflow-hidden rounded-[14px] border border-slate-300 bg-white p-4 shadow-md"
+    data-variante-id="{{ $variante->id }}"
+>
     <a href="{{ $url }}" class="block">
         <div class="relative flex h-[150px] items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
             @if ($imagen)

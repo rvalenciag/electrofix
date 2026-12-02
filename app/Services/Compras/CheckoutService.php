@@ -435,11 +435,13 @@ class CheckoutService
         $pago = DB::table('pago')->where('id_compra', $compraId)->first();
         $detalles = DB::table('detalle_compra')
             ->join('variante_producto', 'variante_producto.id', '=', 'detalle_compra.id_variante_producto')
+            ->join('producto', 'producto.id', '=', 'variante_producto.id_producto')
             ->where('detalle_compra.id_compra', $compraId)
             ->orderBy('detalle_compra.id_detalle')
             ->get([
                 'detalle_compra.cantidad',
                 'detalle_compra.precio_unitario',
+                'producto.nombre as producto',
                 'variante_producto.nombre',
             ]);
 

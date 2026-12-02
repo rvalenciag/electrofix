@@ -55,6 +55,18 @@ document.querySelectorAll('[data-checkout-form]').forEach((form) => {
 
 document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
     const mensaje = seccion.querySelector('[data-pago-tiempo]');
+    const textoMensaje = seccion.querySelector('[data-pago-mensaje]');
+    const titulo = seccion.querySelector('[data-pago-titulo]');
+    const subtitulo = seccion.querySelector('[data-pago-subtitulo]');
+    const importeLabel = seccion.querySelector('[data-pago-importe-label]');
+    const qr = seccion.querySelector('[data-pago-qr]');
+    const qrCaption = seccion.querySelector('[data-pago-qr-caption]');
+    const esperaVisual = seccion.querySelector('[data-pago-espera]');
+    const esperaTiempo = seccion.querySelector('[data-pago-espera-tiempo]');
+    const instrucciones = seccion.querySelector('[data-pago-instrucciones]');
+    const estadoVisual = seccion.querySelector('[data-pago-estado]');
+    const estadoTexto = seccion.querySelector('[data-pago-tiempo]');
+    const ayuda = seccion.querySelector('[data-pago-ayuda]');
     const acciones = seccion.querySelector('[data-pago-acciones]');
     const vencimiento = Date.parse(seccion.dataset.vencimiento);
     let diferenciaServidor = Date.parse(seccion.dataset.servidor) - Date.now();
@@ -62,6 +74,43 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
     let consultando = false;
 
     if (!mensaje || !Number.isFinite(vencimiento) || !Number.isFinite(diferenciaServidor)) return;
+
+    const actualizarVistaEspera = (espera) => {
+        if (qr) qr.hidden = espera;
+        if (qrCaption) qrCaption.hidden = espera;
+        if (esperaVisual) esperaVisual.hidden = !espera;
+        if (instrucciones) instrucciones.hidden = espera;
+        if (titulo) {
+            titulo.textContent = espera
+                ? 'Esperando confirmación del pago'
+                : 'Escanea este código';
+        }
+        if (subtitulo) {
+            subtitulo.textContent = espera
+                ? 'El QR venció. El banco puede confirmar el pago durante 2 minutos más.'
+                : seccion.dataset.reserva === 'true'
+                    ? 'Escanea el QR para pagar el anticipo de tu reserva.'
+                    : 'Escanea el código desde tu aplicación bancaria y confirma el pago.';
+        }
+        if (importeLabel) {
+            importeLabel.textContent = espera
+                ? 'Importe del intento de pago'
+                : 'Importe a pagar ahora';
+        }
+        if (estadoVisual) {
+            estadoVisual.classList.toggle('bg-blue-50', !espera);
+            estadoVisual.classList.toggle('bg-amber-50', espera);
+        }
+        if (estadoTexto) {
+            estadoTexto.classList.toggle('text-blue-600', !espera);
+            estadoTexto.classList.toggle('text-amber-700', espera);
+        }
+        if (ayuda) {
+            ayuda.textContent = espera
+                ? 'No generes otro pago; se verificará la transacción.'
+                : 'La confirmación del pago se mostrará automáticamente.';
+        }
+    };
 
     const mostrarTiempo = () => {
         if (terminado) return;
@@ -71,11 +120,15 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
         const segundos = Math.max(0, Math.ceil((limite - ahora) / 1000));
         const tiempo = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`;
 
-        mensaje.textContent = segundos === 0
-            ? 'Tiempo de espera terminado. Consultando el estado del servidor.'
-            : espera
-                ? `Espera adicional de confirmación: ${tiempo}.`
-                : `Pago simulado pendiente: ${tiempo} de vigencia.`;
+        actualizarVistaEspera(espera);
+        if (textoMensaje) {
+            textoMensaje.textContent = segundos === 0
+                ? 'Esperando confirmación del servidor'
+                : espera
+                    ? `Esperando confirmación · hasta ${tiempo}`
+                    : `Pago pendiente · ${tiempo} para pagar`;
+        }
+        if (esperaTiempo) esperaTiempo.textContent = tiempo;
     };
 
     const consultarEstado = async () => {
@@ -90,14 +143,10 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
             const estado = await respuesta.json();
             const horaServidor = Date.parse(estado.servidor);
             if (Number.isFinite(horaServidor)) diferenciaServidor = horaServidor - Date.now();
-            const estadoCompra = seccion.querySelector('[data-estado-compra]');
-            const estadoPago = seccion.querySelector('[data-estado-pago]');
-            if (estadoCompra) estadoCompra.textContent = estado.compra.replaceAll('_', ' ');
-            if (estadoPago) estadoPago.textContent = estado.pago || 'No disponible';
             if (estado.compra !== 'PENDIENTE_PAGO' || estado.pago !== 'PENDIENTE') {
                 terminado = true;
                 if (acciones) acciones.hidden = true;
-                mensaje.textContent = estado.pago === 'CONFIRMADO'
+                if (textoMensaje) textoMensaje.textContent = estado.pago === 'CONFIRMADO'
                     ? 'Simulación confirmada. No se realizó ningún cobro real. Actualiza para ver el comprobante.'
                     : 'El pago ya no está pendiente. Actualiza para consultar el resultado del pedido.';
             }
@@ -348,7 +397,7 @@ document.querySelectorAll('[data-detalle-producto]').forEach((detalle) => {
     detalle.addEventListener('click', (event) => {
         if (!(event.target instanceof Element)) return;
         const control = event.target.closest('[data-detalle-cantidad-restar], [data-detalle-cantidad-sumar]');
-        const cantidad = detalle.querySelector('[data-carrito-agregar] [data-cantidad]');
+        const cantidad = detalle.querySelector('[data-cantidad]');
         if (!(control instanceof HTMLButtonElement) || !(cantidad instanceof HTMLInputElement)) return;
 
         const paso = control.matches('[data-detalle-cantidad-sumar]') ? 1 : -1;

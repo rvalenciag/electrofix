@@ -2,11 +2,10 @@
 
 namespace App\Services\Catalogo;
 
-use App\Support\ImagenProducto;
 use App\Models\Producto;
 use App\Services\Inventario\InventarioService;
+use App\Support\ImagenProducto;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class CatalogoPublicoService
@@ -15,48 +14,19 @@ class CatalogoPublicoService
 
     public function listado(array $filtros): array
     {
-        $variantes = $this->variantesFiltradas($filtros);
-        $productos = Producto::query()
-            ->with('categoria:id,nombre')
-            ->where('producto.estado', 'ACTIVO')
-            ->when(
-                filled($filtros['categoria'] ?? null),
-                fn (Builder $query) => $query->where(
-                    'producto.id_categoria_producto',
-                    $filtros['categoria'],
-                ),
-            )
-            ->when(
-                filled($filtros['equipo'] ?? null),
-                fn (Builder $query) => $query->whereExists(
-                    fn ($compatibilidades) => $compatibilidades
-                        ->selectRaw('1')
-                        ->from('compatibilidad')
-                        ->whereColumn('compatibilidad.id_producto', 'producto.id')
-                        ->where('compatibilidad.id_equipo', $filtros['equipo']),
-                ),
-            )
-            ->whereIn('producto.id', (clone $variantes)->select('variante_producto.id_producto'))
-            ->orderBy('producto.nombre')
-            ->orderBy('producto.id')
+        $variantes = $this->variantesFiltradas($filtros)
+            ->with([
+                'producto:id,nombre,modelo,id_categoria_producto',
+                'producto.categoria:id,nombre',
+                'marca:id,nombre',
+                'imagenes',
+            ])
+            ->orderBy('variante_producto.id')
             ->paginate(15)
             ->withQueryString();
 
-        $variantesPagina = (clone $variantes)
-            ->whereIn('variante_producto.id_producto', $productos->getCollection()->pluck('id'))
-            ->with(['marca:id,nombre', 'imagenes'])
-            ->orderBy('variante_producto.id')
-            ->get()
-            ->groupBy('id_producto');
-
-        $productos->getCollection()->transform(function (Producto $producto) use ($variantesPagina): Producto {
-            $producto->setRelation('variantesPublicas', $variantesPagina->get($producto->id, new Collection));
-
-            return $producto;
-        });
-
         return [
-            'productos' => $productos,
+            'variantes' => $variantes,
             'categorias' => DB::table('categoria_producto')->orderBy('nombre')->get(['id', 'nombre']),
             'calidades' => DB::table('variante_producto')
                 ->where('estado', 'ACTIVO')
@@ -187,7 +157,29 @@ class CatalogoPublicoService
 
         return $this->inventario->consultaDisponibilidad()
             ->where('variante_producto.estado', 'ACTIVO')
-            ->whereHas('producto', fn (Builder $producto) => $producto->where('estado', 'ACTIVO'))
+            ->whereHas('producto', function (Builder $producto) use ($filtros): void {
+                $producto->where('estado', 'ACTIVO')
+                    ->when(
+                        filled($filtros['categoria'] ?? null),
+                        fn (Builder $query) => $query->where(
+                            'id_categoria_producto',
+                            $filtros['categoria'],
+                        ),
+                    );
+            })
+            ->when(
+                filled($filtros['equipo'] ?? null),
+                fn (Builder $query) => $query->whereExists(
+                    fn ($compatibilidades) => $compatibilidades
+                        ->selectRaw('1')
+                        ->from('compatibilidad')
+                        ->whereColumn(
+                            'compatibilidad.id_producto',
+                            'variante_producto.id_producto',
+                        )
+                        ->where('compatibilidad.id_equipo', $filtros['equipo']),
+                ),
+            )
             ->when(
                 filled($filtros['marca'] ?? null),
                 fn (Builder $query) => $query->where('variante_producto.id_marca', $filtros['marca']),

@@ -198,7 +198,7 @@
                                         min="1"
                                         max="2147483647"
                                         value="1"
-                                        class="h-full w-12 border-0 bg-transparent p-0 text-center text-[17px] font-semibold focus:outline-none focus:ring-0"
+                                        class="h-full w-12 appearance-none border-0 bg-transparent p-0 text-center text-[17px] font-semibold focus:outline-none focus:ring-0"
                                         data-cantidad
                                     >
                                     <button

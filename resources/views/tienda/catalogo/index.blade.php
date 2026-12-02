@@ -145,25 +145,25 @@
                     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <h2 id="catalogo-resultados" class="text-xl font-semibold">Productos destacados</h2>
                         <p class="text-xs text-slate-500">
-                            {{ $productos->total() }} {{ $productos->total() === 1 ? 'artículo' : 'artículos' }}
+                            {{ $variantes->total() }} {{ $variantes->total() === 1 ? 'producto' : 'productos' }}
                         </p>
                     </div>
-                    @if ($productos->isEmpty())
+                    @if ($variantes->isEmpty())
                         <div class="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
                             <h3 class="font-semibold">No se encontraron resultados</h3>
                             <p class="mt-2 text-sm text-slate-600">Prueba con otra búsqueda o cambia los filtros.</p>
                         </div>
                     @else
                         <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                            @foreach ($productos as $producto)
+                            @foreach ($variantes as $variante)
                                 <x-producto.card-tienda
-                                    :producto="$producto"
-                                    :variante="$producto->variantesPublicas->first()"
+                                    :producto="$variante->producto"
+                                    :variante="$variante"
                                 />
                             @endforeach
                         </div>
                         <div class="mt-6" data-catalogo-paginacion>
-                            {{ $productos->onEachSide(1)->links('pagination.electrofix', ['nombreElementos' => 'productos']) }}
+                            {{ $variantes->onEachSide(1)->links('pagination.electrofix', ['nombreElementos' => 'variantes']) }}
                         </div>
                     @endif
                 </section>
