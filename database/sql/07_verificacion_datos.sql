@@ -348,6 +348,13 @@ controles(orden, control, incidencias) AS (
     UNION ALL
     SELECT 37, 'Eventos futuros en bitácora', COUNT(*)
     FROM bitacora WHERE fecha_hora > CURRENT_TIMESTAMP
+
+    UNION ALL
+    SELECT 38, 'Código de compra no corresponde al ID', COUNT(*)
+    FROM compra
+    WHERE codigo_compra IS NULL
+       OR codigo_compra !~ '^PED-[0-9]{12}$'
+       OR codigo_compra <> 'PED-' || (id + 102033999999)::TEXT
 )
 SELECT control, incidencias,
        CASE WHEN incidencias = 0 THEN 'OK' ELSE 'REVISAR' END AS resultado

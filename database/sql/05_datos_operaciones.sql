@@ -723,9 +723,9 @@ BEGIN
         SELECT id INTO v_cliente FROM usuario WHERE correo = o.correo_cliente;
         SELECT id INTO v_vendedor FROM usuario WHERE correo = o.correo_vendedor;
 
-        INSERT INTO compra (anticipo, total, estado, modalidad_entrega, datos_envio,
+        INSERT INTO compra (codigo_compra, anticipo, total, estado, modalidad_entrega, datos_envio,
             fecha_hora, fecha_hora_vencimiento, fecha_hora_cancelacion, id_vendedor, id_cliente)
-        VALUES (v_anticipo, v_total, o.estado, o.modalidad,
+        VALUES (DEFAULT, v_anticipo, v_total, o.estado, o.modalidad,
             CASE WHEN o.modalidad = 'ENVIO' THEN 'Entrega externa de prueba en Santa Cruz, referencia ' || o.numero END,
             v_fecha, v_vencimiento, v_cancelacion, v_vendedor, v_cliente)
         RETURNING id INTO v_id;
