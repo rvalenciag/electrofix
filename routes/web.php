@@ -9,15 +9,67 @@ use App\Http\Controllers\Administrador\PersonalController;
 use App\Http\Controllers\Auth\PerfilController;
 use App\Http\Controllers\Auth\RegistroController;
 use App\Http\Controllers\Auth\SesionController;
+use App\Http\Controllers\Tienda\CarritoController;
+use App\Http\Controllers\Tienda\CatalogoController as TiendaCatalogoController;
+use App\Http\Controllers\Tienda\CheckoutController;
 use App\Http\Controllers\Vendedor\CatalogoController;
 use App\Http\Controllers\Vendedor\InventarioController;
+use App\Http\Controllers\Vendedor\PosController;
 use App\Http\Controllers\Vendedor\VarianteProductoController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+// Catálogo público.
+Route::get('/', [TiendaCatalogoController::class, 'index'])
+    ->name('tienda.catalogo.index');
+Route::get('/catalogo', function (Request $request) {
+    return redirect()->route('tienda.catalogo.index', $request->query());
 });
+Route::get('/catalogo/{producto}', [TiendaCatalogoController::class, 'show'])
+    ->whereNumber('producto')
+    ->name('tienda.catalogo.show');
 
+// Carrito, checkout y pagos del cliente.
+Route::prefix('carrito')
+    ->name('tienda.carrito.')
+    ->middleware(['auth', 'cuenta.activa', 'rol:CLIENTE'])
+    ->group(function (): void {
+        Route::get('/', [CarritoController::class, 'index'])
+            ->name('index');
+        Route::post('/', [CarritoController::class, 'store'])
+            ->name('store')
+            ->block(30, 10);
+        Route::put('/{variante}', [CarritoController::class, 'update'])
+            ->whereNumber('variante')
+            ->name('update')
+            ->block(30, 10);
+        Route::delete('/{variante}', [CarritoController::class, 'destroy'])
+            ->whereNumber('variante')
+            ->name('destroy')
+            ->block(30, 10);
+
+        Route::get('/checkout', [CheckoutController::class, 'show'])
+            ->name('checkout.show');
+        Route::post('/checkout', [CheckoutController::class, 'store'])
+            ->name('checkout.store')
+            ->block(30, 10);
+        Route::get('/pedidos/{compra}/pago', [CheckoutController::class, 'pago'])
+            ->whereNumber('compra')
+            ->name('pagos.show');
+        Route::get('/pedidos/{compra}/estado', [CheckoutController::class, 'estado'])
+            ->whereNumber('compra')
+            ->name('pagos.estado');
+        Route::post('/pedidos/{compra}/confirmar-simulacion', [CheckoutController::class, 'confirmar'])
+            ->whereNumber('compra')
+            ->name('pagos.confirmar')
+            ->block(30, 10);
+        Route::post('/pedidos/{compra}/cancelar', [CheckoutController::class, 'cancelar'])
+            ->whereNumber('compra')
+            ->name('pagos.cancelar')
+            ->block(30, 10);
+    });
+
+// Acceso para visitantes y cierre de sesión.
 Route::middleware('guest')->group(function (): void {
     Route::get('/iniciar-sesion', [SesionController::class, 'create'])
         ->name('sesion.create');
@@ -33,6 +85,7 @@ Route::post('/cerrar-sesion', [SesionController::class, 'destroy'])
     ->middleware('auth')
     ->name('sesion.destroy');
 
+// Perfil de usuarios activos.
 Route::middleware(['auth', 'cuenta.activa'])->group(function (): void {
     Route::get('/mi-perfil', [PerfilController::class, 'show'])
         ->name('perfil.show');
@@ -42,6 +95,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function (): void {
         ->name('perfil.contrasena.update');
 });
 
+// Administración.
 Route::prefix('admin')
     ->name('admin.')
     ->middleware(['auth', 'cuenta.activa', 'rol:ADMINISTRADOR'])
@@ -51,15 +105,20 @@ Route::prefix('admin')
         Route::post('/categorias', [CategoriaController::class, 'store'])
             ->name('categorias.store');
         Route::put('/categorias/{categoria}', [CategoriaController::class, 'update'])
+            ->whereNumber('categoria')
             ->name('categorias.update');
         Route::delete('/categorias/{categoria}', [CategoriaController::class, 'destroy'])
+            ->whereNumber('categoria')
             ->name('categorias.destroy');
 
         Route::post('/categorias/{categoria}/campos', [CampoCategoriaController::class, 'store'])
+            ->whereNumber('categoria')
             ->name('campos.store');
         Route::put('/categorias/{categoria}/campos/{campo}', [CampoCategoriaController::class, 'update'])
+            ->whereNumber(['categoria', 'campo'])
             ->name('campos.update');
         Route::delete('/categorias/{categoria}/campos/{campo}', [CampoCategoriaController::class, 'destroy'])
+            ->whereNumber(['categoria', 'campo'])
             ->name('campos.destroy');
 
         Route::get('/equipos-marcas', [EquipoController::class, 'index'])
@@ -68,15 +127,19 @@ Route::prefix('admin')
         Route::post('/marcas', [MarcaController::class, 'store'])
             ->name('marcas.store');
         Route::put('/marcas/{marca}', [MarcaController::class, 'update'])
+            ->whereNumber('marca')
             ->name('marcas.update');
         Route::delete('/marcas/{marca}', [MarcaController::class, 'destroy'])
+            ->whereNumber('marca')
             ->name('marcas.destroy');
 
         Route::post('/equipos', [EquipoController::class, 'store'])
             ->name('equipos.store');
         Route::put('/equipos/{equipo}', [EquipoController::class, 'update'])
+            ->whereNumber('equipo')
             ->name('equipos.update');
         Route::delete('/equipos/{equipo}', [EquipoController::class, 'destroy'])
+            ->whereNumber('equipo')
             ->name('equipos.destroy');
 
         Route::get('/personal', [PersonalController::class, 'index'])
@@ -84,10 +147,13 @@ Route::prefix('admin')
         Route::post('/personal', [PersonalController::class, 'store'])
             ->name('personal.store');
         Route::put('/personal/{usuario}', [PersonalController::class, 'update'])
+            ->whereNumber('usuario')
             ->name('personal.update');
         Route::post('/personal/{usuario}/activar', [PersonalController::class, 'activar'])
+            ->whereNumber('usuario')
             ->name('personal.activar');
         Route::post('/personal/{usuario}/desactivar', [PersonalController::class, 'desactivar'])
+            ->whereNumber('usuario')
             ->name('personal.desactivar');
 
         Route::get('/configuracion', [ConfiguracionController::class, 'index'])
@@ -98,13 +164,31 @@ Route::prefix('admin')
             '/configuracion/variantes/{variante}/stock-minimo',
             [ConfiguracionController::class, 'actualizarStockMinimo'],
         )
+            ->whereNumber('variante')
             ->name('configuracion.stock-minimo.update');
     });
 
+// Operaciones del vendedor y administrador.
 Route::prefix('vendedor')
     ->name('vendedor.')
     ->middleware(['auth', 'cuenta.activa', 'rol:VENDEDOR'])
     ->group(function (): void {
+        Route::get('/pos', [PosController::class, 'index'])
+            ->name('pos.index');
+        Route::get('/pos/productos', [PosController::class, 'productos'])
+            ->name('pos.productos');
+        Route::get('/pos/cliente', [PosController::class, 'cliente'])
+            ->name('pos.cliente');
+        Route::post('/pos/ticket', [PosController::class, 'ticket'])
+            ->name('pos.ticket');
+        Route::post('/pos/ventas', [PosController::class, 'store'])
+            ->name('pos.store')
+            ->block(30, 10);
+        Route::post('/pos/cancelar', [PosController::class, 'cancelar'])
+            ->name('pos.cancelar');
+        Route::post('/pos/nueva', [PosController::class, 'nuevaVenta'])
+            ->name('pos.nueva');
+
         Route::get('/catalogo', [CatalogoController::class, 'index'])
             ->name('catalogo.index');
         Route::get('/catalogo/crear', [CatalogoController::class, 'create'])
@@ -114,34 +198,37 @@ Route::prefix('vendedor')
         Route::post('/catalogo', [CatalogoController::class, 'store'])
             ->name('catalogo.store');
         Route::get('/catalogo/{producto}/editar', [CatalogoController::class, 'edit'])
+            ->whereNumber('producto')
             ->name('catalogo.edit');
         Route::put('/catalogo/{producto}', [CatalogoController::class, 'update'])
+            ->whereNumber('producto')
             ->name('catalogo.update');
         Route::post('/catalogo/{producto}/variantes', [VarianteProductoController::class, 'store'])
+            ->whereNumber('producto')
             ->name('variantes.store');
         Route::get(
             '/catalogo/{producto}/variantes/{variante}/editar',
             [VarianteProductoController::class, 'edit'],
         )
-            ->scopeBindings()
+            ->whereNumber(['producto', 'variante'])
             ->name('variantes.edit');
         Route::put(
             '/catalogo/{producto}/variantes/{variante}',
             [VarianteProductoController::class, 'update'],
         )
-            ->scopeBindings()
+            ->whereNumber(['producto', 'variante'])
             ->name('variantes.update');
         Route::post(
             '/catalogo/{producto}/variantes/{variante}/baja',
             [VarianteProductoController::class, 'baja'],
         )
-            ->scopeBindings()
+            ->whereNumber(['producto', 'variante'])
             ->name('variantes.baja');
         Route::post(
             '/catalogo/{producto}/variantes/{variante}/reactivar',
             [VarianteProductoController::class, 'reactivar'],
         )
-            ->scopeBindings()
+            ->whereNumber(['producto', 'variante'])
             ->name('variantes.reactivar');
 
         Route::get('/inventario', [InventarioController::class, 'index'])

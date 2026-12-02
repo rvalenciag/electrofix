@@ -5,28 +5,12 @@
 
 @section('content')
     <div class="w-full">
-        @if (session('status'))
-            <div
-                role="status"
-                class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any() && ! $errors->hasAny(['categoria', 'campo']))
-            <div
-                role="alert"
-                class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-                <p class="font-semibold">No se pudo guardar la operación.</p>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-ui.status class="mb-5" />
+        <x-ui.errors
+            title="No se pudo guardar la operación."
+            :except="['categoria', 'campo']"
+            class="mb-5"
+        />
 
         <div class="grid items-start gap-4 xl:grid-cols-[376px_minmax(0,1fr)] xl:gap-5">
             <section
@@ -62,7 +46,7 @@
                     >
                     <div class="flex items-center gap-2 rounded-lg border border-slate-300 px-3">
                         <img
-                            src="{{ asset('images/admin/buscar.svg') }}"
+                            src="{{ asset('images/iconos/buscar-categorias.svg') }}"
                             width="19"
                             height="19"
                             alt=""

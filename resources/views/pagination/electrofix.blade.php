@@ -40,6 +40,7 @@
                         <button
                             type="submit"
                             form="{{ $formularioFiltro }}"
+                            data-catalogo-submit
                             class="inline-flex min-h-[42px] items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
                         >
                             Aplicar

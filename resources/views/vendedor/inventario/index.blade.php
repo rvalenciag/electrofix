@@ -21,28 +21,8 @@
     @endphp
 
     <div class="w-full space-y-5 pt-5">
-        @if (session('status'))
-            <div
-                role="status"
-                class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div
-                role="alert"
-                class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-                <p class="font-semibold">No se pudo registrar el movimiento.</p>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-ui.status />
+        <x-ui.errors title="No se pudo registrar el movimiento." />
 
         <p
             class="sr-only"
@@ -66,7 +46,7 @@
                     </div>
                     <span class="flex size-8 items-center justify-center rounded-[9px] bg-blue-50">
                         <img
-                            src="{{ asset('images/vendedor/inventario/articulos.svg') }}"
+                            src="{{ asset('images/iconos/articulos.svg') }}"
                             alt=""
                             width="18"
                             height="18"
@@ -84,7 +64,7 @@
                     </div>
                     <span class="flex size-8 items-center justify-center rounded-[9px] bg-amber-50">
                         <img
-                            src="{{ asset('images/vendedor/inventario/stock-bajo.svg') }}"
+                            src="{{ asset('images/iconos/stock-bajo.svg') }}"
                             alt=""
                             width="18"
                             height="18"
@@ -102,7 +82,7 @@
                     </div>
                     <span class="flex size-8 items-center justify-center rounded-[9px] bg-red-50">
                         <img
-                            src="{{ asset('images/vendedor/inventario/agotados.svg') }}"
+                            src="{{ asset('images/iconos/agotados.svg') }}"
                             alt=""
                             width="18"
                             height="18"
@@ -127,7 +107,7 @@
                     </label>
                     <span class="pointer-events-none absolute left-3 top-3">
                         <img
-                            src="{{ asset('images/vendedor/inventario/buscar.svg') }}"
+                            src="{{ asset('images/iconos/buscar.svg') }}"
                             alt=""
                             width="20"
                             height="20"
@@ -305,22 +285,10 @@
                                     <tr class="text-xs odd:bg-white even:bg-slate-50">
                                         <th scope="row" class="px-4 py-2 font-normal">
                                             <div class="flex min-w-64 items-center gap-3">
-                                                <div class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                                                    @if ($imagen)
-                                                        <img
-                                                            src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($imagen->ruta_url) }}"
-                                                            alt="Fotografía de {{ $variante->producto->nombre }} — {{ $variante->nombre }}"
-                                                            class="size-full object-contain"
-                                                        >
-                                                    @else
-                                                        <span
-                                                            class="text-[10px] font-semibold text-slate-400"
-                                                            aria-hidden="true"
-                                                        >
-                                                            EF
-                                                        </span>
-                                                    @endif
-                                                </div>
+                                                <x-producto.miniatura
+                                                    :imagen="$imagen"
+                                                    :nombre="$variante->producto->nombre.' — '.$variante->nombre"
+                                                />
                                                 <div class="min-w-0">
                                                     <p class="max-w-72 truncate font-semibold text-slate-900">
                                                         {{ $variante->producto->nombre }} — {{ $variante->nombre }}
@@ -428,7 +396,7 @@
                         <div class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
                             @if ($varianteMovimiento->imagenes->first())
                                 <img
-                                    src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($varianteMovimiento->imagenes->first()->ruta_url) }}"
+                                    src="{{ \App\Support\ImagenProducto::url($varianteMovimiento->imagenes->first()->ruta_url) }}"
                                     alt="Fotografía de {{ $varianteMovimiento->producto->nombre }} — {{ $varianteMovimiento->nombre }}"
                                     class="size-full object-contain"
                                 >

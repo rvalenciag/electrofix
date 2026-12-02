@@ -484,9 +484,7 @@
                                                 class="h-11 w-full rounded-lg border border-slate-300 px-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                                             >
                                         @endif
-                                        @error("especificaciones.{$campo->id}")
-                                            <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
-                                        @enderror
+                                        <x-form.error :name="'especificaciones.'.$campo->id" />
                                     </div>
                                 @endforeach
                             </div>
@@ -603,7 +601,7 @@
                         >
                             @if ($esEdicion && $variante->imagenes->isNotEmpty())
                                 <img
-                                    src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($variante->imagenes->first()->ruta_url) }}"
+                                    src="{{ \App\Support\ImagenProducto::url($variante->imagenes->first()->ruta_url) }}"
                                     alt="Vista previa de {{ $variante->producto->nombre }} — {{ $variante->nombre }}"
                                     class="size-full object-contain"
                                 >
@@ -617,7 +615,7 @@
                                 @foreach ($variante->imagenes as $imagen)
                                     <label class="relative block overflow-hidden rounded-lg border border-slate-200 p-1">
                                         <img
-                                            src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($imagen->ruta_url) }}"
+                                            src="{{ \App\Support\ImagenProducto::url($imagen->ruta_url) }}"
                                             alt="Fotografía actual de {{ $variante->nombre }}"
                                             class="aspect-square w-full object-contain"
                                         >

@@ -14,28 +14,11 @@
     @endphp
 
     <div class="w-full space-y-5">
-        @if (session('status'))
-            <div
-                role="status"
-                class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any() && ! $errors->hasAny(['equipo', 'marca']))
-            <div
-                role="alert"
-                class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-                <p class="font-semibold">No se pudo guardar la operación.</p>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-ui.status />
+        <x-ui.errors
+            title="No se pudo guardar la operación."
+            :except="['equipo', 'marca']"
+        />
 
         <div class="flex flex-wrap items-center justify-end gap-3">
             @if ($tab === 'marcas')

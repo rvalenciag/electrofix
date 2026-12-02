@@ -292,7 +292,7 @@ class InventarioService
         ], $responsableId);
     }
 
-    private function consultaVariantes(): \Illuminate\Database\Eloquent\Builder
+    public function consultaDisponibilidad(): \Illuminate\Database\Eloquent\Builder
     {
         return VarianteProducto::query()
             ->select('variante_producto.*')
@@ -336,13 +336,17 @@ class InventarioService
                     )
                     ->whereNull('compra_qr_vencido.id_vendedor')
                     ->where('compra_qr_vencido.estado', 'PENDIENTE_PAGO')
-                    ->where('compra_qr_vencido.anticipo', '>', 0)
                     ->whereRaw(
                         "pago_qr_vencido.fecha_vencimiento_qr + INTERVAL '2 minutes' "
                         .'<= CURRENT_TIMESTAMP',
                     )
                     ->limit(1),
             ]);
+    }
+
+    private function consultaVariantes(): \Illuminate\Database\Eloquent\Builder
+    {
+        return $this->consultaDisponibilidad();
     }
 
     private function reservasPorVariante(): Builder
@@ -374,7 +378,6 @@ class InventarioService
             ->join('pago', 'pago.id_compra', '=', 'compra.id')
             ->whereNull('compra.id_vendedor')
             ->where('compra.estado', 'PENDIENTE_PAGO')
-            ->where('compra.anticipo', '>', 0)
             ->where('pago.estado', 'PENDIENTE')
             ->whereNotNull('pago.fecha_vencimiento_qr')
             ->whereRaw(
@@ -393,7 +396,6 @@ class InventarioService
             ->where('detalle_compra.id_variante_producto', $varianteId)
             ->whereNull('compra.id_vendedor')
             ->where('compra.estado', 'PENDIENTE_PAGO')
-            ->where('compra.anticipo', '>', 0)
             ->where('pago.estado', 'PENDIENTE')
             ->whereNotNull('pago.fecha_vencimiento_qr')
             ->whereRaw(
@@ -410,7 +412,6 @@ class InventarioService
             ->where('detalle_compra.id_variante_producto', $varianteId)
             ->whereNull('compra.id_vendedor')
             ->where('compra.estado', 'PENDIENTE_PAGO')
-            ->where('compra.anticipo', '>', 0)
             ->where('pago.estado', 'PENDIENTE')
             ->whereNotNull('pago.fecha_vencimiento_qr')
             ->whereRaw(

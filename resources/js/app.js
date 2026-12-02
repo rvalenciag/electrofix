@@ -9,6 +9,110 @@ document.querySelectorAll('[data-dialog-open]').forEach((button) => {
     });
 });
 
+document.querySelectorAll('[data-checkout-form]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+
+    const totalCentavos = Number(form.dataset.totalCentavos || 0);
+    const modalidadCompra = form.querySelectorAll('input[name="modalidad_compra"]');
+    const modalidadEntrega = form.querySelectorAll('input[name="modalidad_entrega"]');
+    const direccion = form.querySelector('[data-direccion]');
+    const campoDireccion = direccion?.querySelector('textarea');
+    const montoLabel = document.querySelector('[data-checkout-monto-label]');
+    const monto = document.querySelector('[data-checkout-monto]');
+    const envio = form.querySelector('input[value="ENVIO"]');
+    const retiro = form.querySelector('input[value="RETIRO"]');
+
+    const actualizarCheckout = () => {
+        const esReserva = form.querySelector('input[name="modalidad_compra"]:checked')?.value === 'RESERVA';
+        const esEnvio = form.querySelector('input[name="modalidad_entrega"]:checked')?.value === 'ENVIO';
+        if (!(envio instanceof HTMLInputElement)
+            || !(retiro instanceof HTMLInputElement)
+            || !(campoDireccion instanceof HTMLTextAreaElement)) return;
+
+        if (esReserva && esEnvio) retiro.checked = true;
+        envio.disabled = esReserva;
+        const mostrarDireccion = !esReserva
+            && form.querySelector('input[name="modalidad_entrega"]:checked')?.value === 'ENVIO';
+        direccion?.classList.toggle('hidden', !mostrarDireccion);
+        campoDireccion.required = mostrarDireccion;
+
+        const pagoCentavos = esReserva
+            ? Math.floor(totalCentavos / 2 + 0.5)
+            : totalCentavos;
+        if (montoLabel instanceof HTMLElement) {
+            montoLabel.textContent = esReserva ? 'Anticipo ahora (50 %)' : 'Pago ahora (100 %)';
+        }
+        if (monto instanceof HTMLElement) {
+            monto.textContent = `Bs ${formatearBolivianos(pagoCentavos / 100)}`;
+        }
+    };
+
+    form.addEventListener('change', actualizarCheckout);
+    modalidadCompra.forEach((control) => control.addEventListener('change', actualizarCheckout));
+    modalidadEntrega.forEach((control) => control.addEventListener('change', actualizarCheckout));
+    actualizarCheckout();
+});
+
+document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
+    const mensaje = seccion.querySelector('[data-pago-tiempo]');
+    const acciones = seccion.querySelector('[data-pago-acciones]');
+    const vencimiento = Date.parse(seccion.dataset.vencimiento);
+    let diferenciaServidor = Date.parse(seccion.dataset.servidor) - Date.now();
+    let terminado = false;
+    let consultando = false;
+
+    if (!mensaje || !Number.isFinite(vencimiento) || !Number.isFinite(diferenciaServidor)) return;
+
+    const mostrarTiempo = () => {
+        if (terminado) return;
+        const ahora = Date.now() + diferenciaServidor;
+        const espera = ahora >= vencimiento;
+        const limite = vencimiento + (espera ? 120000 : 0);
+        const segundos = Math.max(0, Math.ceil((limite - ahora) / 1000));
+        const tiempo = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`;
+
+        mensaje.textContent = segundos === 0
+            ? 'Tiempo de espera terminado. Consultando el estado del servidor.'
+            : espera
+                ? `Espera adicional de confirmación: ${tiempo}.`
+                : `Pago simulado pendiente: ${tiempo} de vigencia.`;
+    };
+
+    const consultarEstado = async () => {
+        if (terminado || consultando) return;
+        consultando = true;
+        try {
+            const respuesta = await fetch(seccion.dataset.estadoUrl, {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+            });
+            if (!respuesta.ok) return;
+            const estado = await respuesta.json();
+            const horaServidor = Date.parse(estado.servidor);
+            if (Number.isFinite(horaServidor)) diferenciaServidor = horaServidor - Date.now();
+            const estadoCompra = seccion.querySelector('[data-estado-compra]');
+            const estadoPago = seccion.querySelector('[data-estado-pago]');
+            if (estadoCompra) estadoCompra.textContent = estado.compra.replaceAll('_', ' ');
+            if (estadoPago) estadoPago.textContent = estado.pago || 'No disponible';
+            if (estado.compra !== 'PENDIENTE_PAGO' || estado.pago !== 'PENDIENTE') {
+                terminado = true;
+                if (acciones) acciones.hidden = true;
+                mensaje.textContent = estado.pago === 'CONFIRMADO'
+                    ? 'Simulación confirmada. No se realizó ningún cobro real. Actualiza para ver el comprobante.'
+                    : 'El pago ya no está pendiente. Actualiza para consultar el resultado del pedido.';
+            }
+        } catch {
+            // La página conserva el enlace para consultar el estado manualmente.
+        } finally {
+            consultando = false;
+        }
+    };
+
+    mostrarTiempo();
+    window.setInterval(mostrarTiempo, 1000);
+    window.setInterval(consultarEstado, 5000);
+});
+
 document.querySelectorAll('[data-dialog-close]').forEach((button) => {
     button.addEventListener('click', () => {
         const dialog = button.closest('dialog');
@@ -56,7 +160,7 @@ document.querySelectorAll('[data-catalogo-listado]').forEach((listado) => {
     if (!(formulario instanceof HTMLFormElement)) return;
 
     const ocultarBotonAplicar = () => {
-        const boton = listado.querySelector('[data-catalogo-submit]');
+        const boton = document.querySelector('[data-catalogo-submit]');
         if (boton instanceof HTMLElement) boton.classList.add('hidden');
     };
 
@@ -102,6 +206,12 @@ document.querySelectorAll('[data-catalogo-listado]').forEach((listado) => {
             const nuevoListado = documento.querySelector('[data-catalogo-listado]');
             if (!(nuevoListado instanceof HTMLElement) || version !== secuencia) return;
 
+            const nuevaBusqueda = documento.querySelector('[data-catalogo-buscar]');
+            const busquedaActual = document.querySelector('[data-catalogo-buscar]');
+            if (nuevaBusqueda instanceof HTMLInputElement && busquedaActual instanceof HTMLInputElement) {
+                busquedaActual.value = nuevaBusqueda.value;
+            }
+
             listado.innerHTML = nuevoListado.innerHTML;
             ocultarBotonAplicar();
             if (agregarHistorial) window.history.pushState({}, '', url);
@@ -142,8 +252,21 @@ document.querySelectorAll('[data-catalogo-listado]').forEach((listado) => {
         }, 500);
     });
 
+    const busquedaCabecera = document.querySelector('[data-catalogo-buscar]');
+    if (busquedaCabecera instanceof HTMLInputElement) {
+        busquedaCabecera.addEventListener('input', () => {
+            window.clearTimeout(temporizador);
+            secuencia += 1;
+            temporizador = window.setTimeout(() => {
+                actualizarListado(urlDesdeFiltros(), true, true);
+            }, 500);
+        });
+    }
+
     listado.addEventListener('change', (event) => {
-        if (!(event.target instanceof HTMLSelectElement)) return;
+        if (!(event.target instanceof HTMLSelectElement)
+            && !(event.target instanceof HTMLInputElement
+                && ['checkbox', 'number', 'range'].includes(event.target.type))) return;
         window.clearTimeout(temporizador);
         actualizarListado(urlDesdeFiltros(), true, true);
     });
@@ -173,6 +296,329 @@ document.querySelectorAll('[data-catalogo-listado]').forEach((listado) => {
         actualizarListado(new URL(window.location.href), false);
     });
 });
+
+document.querySelectorAll('[data-detalle-producto]').forEach((detalle) => {
+    let secuenciaDetalle = 0;
+
+    const actualizarDetalle = async (url, agregarHistorial = true) => {
+        const version = ++secuenciaDetalle;
+        detalle.setAttribute('aria-busy', 'true');
+        const estado = detalle.querySelector('[data-detalle-estado]');
+        if (estado instanceof HTMLElement) estado.textContent = 'Actualizando variante…';
+
+        try {
+            const respuesta = await fetch(url, {
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'text/html',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            if (!respuesta.ok) throw new Error('No se pudo actualizar la variante.');
+
+            const documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+            const nuevoDetalle = documento.querySelector('[data-detalle-producto]');
+            if (!(nuevoDetalle instanceof HTMLElement) || version !== secuenciaDetalle) return;
+
+            detalle.innerHTML = nuevoDetalle.innerHTML;
+            if (agregarHistorial) window.history.pushState({}, '', url);
+            const nuevoEstado = detalle.querySelector('[data-detalle-estado]');
+            if (nuevoEstado instanceof HTMLElement) nuevoEstado.textContent = 'Variante actualizada.';
+        } catch {
+            if (version === secuenciaDetalle) {
+                const estadoActual = detalle.querySelector('[data-detalle-estado]');
+                if (estadoActual instanceof HTMLElement) {
+                    estadoActual.textContent = 'No se pudo actualizar la variante. Inténtalo de nuevo.';
+                }
+            }
+        } finally {
+            if (version === secuenciaDetalle) detalle.removeAttribute('aria-busy');
+        }
+    };
+
+    detalle.addEventListener('change', (event) => {
+        const control = event.target;
+        if (!(control instanceof HTMLInputElement) || !control.matches('[data-seleccionar-variante]')) return;
+
+        const varianteCarrito = detalle.querySelector('[data-carrito-variante]');
+        if (varianteCarrito instanceof HTMLInputElement) varianteCarrito.value = control.value;
+        actualizarDetalle(new URL(control.dataset.url, window.location.origin));
+    });
+
+    detalle.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const control = event.target.closest('[data-detalle-cantidad-restar], [data-detalle-cantidad-sumar]');
+        const cantidad = detalle.querySelector('[data-carrito-agregar] [data-cantidad]');
+        if (!(control instanceof HTMLButtonElement) || !(cantidad instanceof HTMLInputElement)) return;
+
+        const paso = control.matches('[data-detalle-cantidad-sumar]') ? 1 : -1;
+        const nuevoValor = Number(cantidad.value) + paso;
+        if (nuevoValor < Number(cantidad.min) || nuevoValor > Number(cantidad.max)) return;
+
+        event.preventDefault();
+        cantidad.value = String(nuevoValor);
+    });
+
+    detalle.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const miniatura = event.target.closest('[data-miniatura]');
+        if (!(miniatura instanceof HTMLButtonElement)) return;
+        const imagen = detalle.querySelector('[data-imagen-principal]');
+        if (!(imagen instanceof HTMLImageElement)) return;
+
+        imagen.src = miniatura.dataset.src || '';
+        imagen.alt = miniatura.dataset.alt || '';
+        detalle.querySelectorAll('[data-miniatura]').forEach((boton) => {
+            if (!(boton instanceof HTMLButtonElement)) return;
+            const seleccionada = boton === miniatura;
+            boton.setAttribute('aria-pressed', String(seleccionada));
+            boton.classList.toggle('border-2', seleccionada);
+            boton.classList.toggle('border-blue-600', seleccionada);
+            boton.classList.toggle('border-slate-200', !seleccionada);
+        });
+    });
+
+    window.addEventListener('popstate', () => {
+        if (window.location.pathname.includes('/catalogo/')) {
+            actualizarDetalle(new URL(window.location.href), false);
+        }
+    });
+});
+
+document.querySelectorAll('[data-carrito-agregar]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        enviarCambioCarrito(form);
+    });
+});
+
+document.querySelectorAll('[data-carrito-actualizar]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+    form.querySelector('[data-carrito-submit]')?.classList.add('sr-only');
+    form.addEventListener('change', (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.matches('[data-cantidad]')) {
+            enviarCambioCarrito(form);
+        }
+    });
+    form.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const control = event.target.closest('[data-cantidad-restar], [data-cantidad-sumar]');
+        const cantidad = form.querySelector('[data-cantidad]');
+        if (!(control instanceof HTMLButtonElement) || !(cantidad instanceof HTMLInputElement)) return;
+
+        const paso = control.matches('[data-cantidad-sumar]') ? 1 : -1;
+        const nuevoValor = Number(cantidad.value) + paso;
+        if (nuevoValor < Number(cantidad.min) || nuevoValor > Number(cantidad.max)) return;
+
+        event.preventDefault();
+        cantidad.value = String(nuevoValor);
+        enviarCambioCarrito(form);
+    });
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        enviarCambioCarrito(form);
+    });
+});
+
+document.querySelectorAll('[data-carrito-eliminar]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        enviarCambioCarrito(form);
+    });
+});
+
+document.querySelectorAll('[data-carrito-error-dialog]').forEach((dialog) => {
+    if (!(dialog instanceof HTMLDialogElement)) return;
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+});
+
+let colaCambiosCarrito = Promise.resolve();
+
+function enviarCambioCarrito(form) {
+    colaCambiosCarrito = colaCambiosCarrito
+        .catch(() => {})
+        .then(() => procesarCambioCarrito(form));
+
+    return colaCambiosCarrito;
+}
+
+async function procesarCambioCarrito(form) {
+    const contenedor = document.querySelector('[data-carrito]');
+    const estado = contenedor?.querySelector('[data-carrito-estado]')
+        || document.querySelector('[data-detalle-estado]');
+    const boton = form.querySelector('button[type="submit"]');
+    const botones = Array.from(form.querySelectorAll('button'));
+    if (form.id) {
+        botones.push(...document.querySelectorAll(`button[form="${form.id}"]`));
+    }
+
+    if (!(contenedor instanceof HTMLElement) && !(form.matches('[data-carrito-agregar]'))) return;
+
+    botones.forEach((elemento) => { elemento.disabled = true; });
+    contenedor?.setAttribute('aria-busy', 'true');
+    if (estado instanceof HTMLElement) estado.textContent = 'Actualizando carrito…';
+
+    try {
+        const respuesta = await fetch(form.action, {
+            method: form.method,
+            body: new FormData(form),
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok || !resultado.carrito) {
+            const mensaje = Object.values(resultado.errors || {}).flat()[0]
+                || resultado.message
+                || 'No se pudo actualizar el carrito.';
+            throw new Error(mensaje);
+        }
+
+        aplicarCarrito(resultado.carrito);
+        if (estado instanceof HTMLElement) estado.textContent = resultado.mensaje;
+    } catch (error) {
+        const mensaje = error instanceof Error
+            ? error.message
+            : 'No se pudo actualizar el carrito. Inténtalo nuevamente.';
+        mostrarErrorCarrito(form, mensaje);
+        if (estado instanceof HTMLElement) {
+            estado.textContent = mensaje;
+        }
+    } finally {
+        botones.forEach((elemento) => { elemento.disabled = false; });
+        contenedor?.setAttribute('aria-busy', 'false');
+    }
+}
+
+function mostrarErrorCarrito(form, mensaje) {
+    const dialog = document.querySelector('[data-carrito-error-dialog]');
+    if (!(dialog instanceof HTMLDialogElement)) return;
+
+    const fila = form.closest('[data-carrito-item]');
+    const detalle = document.querySelector('[data-detalle-producto]');
+    const nombre = fila?.querySelector('[data-producto-nombre]')?.textContent?.trim()
+        || detalle?.querySelector('h1')?.textContent?.trim()
+        || 'Producto seleccionado';
+    const cantidad = form.querySelector('[data-cantidad], input[name="cantidad"]');
+    const cantidadSolicitada = cantidad instanceof HTMLInputElement ? cantidad.value : '1';
+    const varianteSeleccionada = detalle?.querySelector('[data-seleccionar-variante]:checked');
+    const disponibilidadEnMensaje = mensaje.match(/(\d+)\s+unidades?\s+disponibles/i)?.[1];
+    const disponibles = disponibilidadEnMensaje
+        || fila?.dataset.disponibles
+        || (varianteSeleccionada instanceof HTMLInputElement
+            ? varianteSeleccionada.dataset.disponibles
+            : null)
+        || 'No confirmada';
+    const problemaDisponibilidad = /disponib|agotad|revisi[oó]n|alcanza/i.test(mensaje);
+
+    const titulo = dialog.querySelector('#carrito-error-titulo');
+    const descripcion = dialog.querySelector('#carrito-error-descripcion');
+    const producto = dialog.querySelector('[data-carrito-error-producto]');
+    const solicitadas = dialog.querySelector('[data-carrito-error-solicitadas]');
+    const existencias = dialog.querySelector('[data-carrito-error-disponibles]');
+    const revisar = dialog.querySelector('[data-carrito-error-revisar]');
+
+    if (titulo instanceof HTMLElement) {
+        titulo.textContent = problemaDisponibilidad
+            ? 'Disponibilidad insuficiente'
+            : 'No se pudo actualizar el carrito';
+    }
+    if (descripcion instanceof HTMLElement) descripcion.textContent = mensaje;
+    if (producto instanceof HTMLElement) producto.textContent = nombre;
+    if (solicitadas instanceof HTMLElement) solicitadas.textContent = cantidadSolicitada;
+    if (existencias instanceof HTMLElement) existencias.textContent = disponibles;
+    if (revisar instanceof HTMLAnchorElement && detalle?.dataset.producto) {
+        revisar.href = `/catalogo/${detalle.dataset.producto}`;
+    }
+
+    if (!dialog.open) dialog.showModal();
+}
+
+function aplicarCarrito(carrito) {
+    const contador = document.querySelector('[data-carrito-contador]');
+    const numeroContador = contador?.querySelector('span');
+    if (numeroContador instanceof HTMLElement) numeroContador.textContent = String(carrito.cantidad);
+
+    const total = document.querySelector('[data-carrito-total]');
+    if (total instanceof HTMLElement) total.textContent = formatearBolivianos(carrito.total);
+    const subtotalCarrito = document.querySelector('[data-carrito-subtotal]');
+    if (subtotalCarrito instanceof HTMLElement) {
+        subtotalCarrito.textContent = formatearBolivianos(carrito.total);
+    }
+    const totalUnidades = document.querySelector('[data-carrito-unidades]');
+    if (totalUnidades instanceof HTMLElement) totalUnidades.textContent = String(carrito.cantidad);
+    const distintos = document.querySelector('[data-carrito-distintos]');
+    if (distintos instanceof HTMLElement) distintos.textContent = String(carrito.items.length);
+    const encabezado = document.querySelector('[data-carrito-productos]');
+    if (encabezado instanceof HTMLElement) {
+        encabezado.textContent = `Productos (${carrito.items.length})`;
+    }
+
+    const listado = document.querySelector('[data-carrito-items]');
+    if (listado instanceof HTMLElement) {
+        const lineasPorId = new Map(carrito.items.map((linea) => [linea.id, linea]));
+        listado.querySelectorAll('[data-carrito-item]').forEach((item) => {
+            const linea = lineasPorId.get(Number(item.dataset.carritoItem));
+            if (!linea) {
+                item.remove();
+                return;
+            }
+
+            item.dataset.estado = linea.estado;
+            item.dataset.disponibles = String(linea.disponibles);
+            const cantidad = item.querySelector('[data-cantidad]');
+            if (cantidad instanceof HTMLInputElement) cantidad.value = String(linea.cantidad);
+            const precio = item.querySelector('[data-precio]');
+            if (precio instanceof HTMLElement) precio.textContent = formatearBolivianos(linea.precio);
+            const subtotal = item.querySelector('[data-subtotal]');
+            if (subtotal instanceof HTMLElement) {
+                subtotal.textContent = formatearBolivianos(linea.subtotal);
+            }
+
+            const disponibilidad = item.querySelector('[data-linea-mensaje]');
+            if (disponibilidad instanceof HTMLElement) {
+                disponibilidad.textContent = linea.estado === 'disponible'
+                    ? `●  ${linea.disponibles} disponibles`
+                    : linea.estado === 'revision'
+                        ? 'Disponibilidad en revisión'
+                        : `●  ${linea.disponibles} disponibles ahora`;
+                disponibilidad.classList.toggle('bg-emerald-100', linea.estado === 'disponible');
+                disponibilidad.classList.toggle('text-emerald-800', linea.estado === 'disponible');
+                disponibilidad.classList.toggle('bg-amber-100', linea.estado === 'revision');
+                disponibilidad.classList.toggle('text-amber-900', linea.estado === 'revision');
+                disponibilidad.classList.toggle('bg-red-100', linea.estado === 'insuficiente' || linea.estado === 'inactiva');
+                disponibilidad.classList.toggle('text-red-800', linea.estado === 'insuficiente' || linea.estado === 'inactiva');
+            }
+
+            const detalle = item.querySelector('[data-linea-detalle]');
+            if (detalle instanceof HTMLElement) {
+                detalle.textContent = linea.mensaje;
+                detalle.hidden = linea.mensaje === '';
+            }
+        });
+
+        if (carrito.items.length === 0) {
+            const plantilla = document.querySelector('[data-carrito-vacio-template]');
+            if (plantilla instanceof HTMLTemplateElement) {
+                document.querySelector('[data-carrito-layout]')?.remove();
+                document.querySelector('[data-carrito-recomendaciones]')?.remove();
+                document.querySelector('[data-carrito]')?.append(plantilla.content.cloneNode(true));
+            }
+        }
+    }
+}
+
+function formatearBolivianos(valor) {
+    return new Intl.NumberFormat('es-BO', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+        .format(Number(valor));
+}
 
 document.querySelectorAll('[data-catalogo-form]').forEach((form) => {
     const modo = form.dataset.modo;

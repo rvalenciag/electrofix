@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'payment_simulator' => [
+        'enabled' => env('PAYMENT_SIMULATOR_ENABLED', false),
+        'test_databases' => array_filter(explode(',', env('PAYMENT_SIMULATOR_TEST_DATABASES', 'electrofix_test'))),
+        'fail_generation' => env('PAYMENT_SIMULATOR_FAIL_GENERATION', false),
+    ],
+
 ];

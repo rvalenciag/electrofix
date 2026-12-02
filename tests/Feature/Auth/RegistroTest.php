@@ -29,7 +29,7 @@ class RegistroTest extends TestCase
         $formulario = $this->get(route('registro.create'));
 
         $formulario->assertSee('href="/"', false);
-        $this->get('/')->assertOk();
+        $this->get('/')->assertRedirect(route('tienda.catalogo.index'));
 
         $this->assertGuest();
     }

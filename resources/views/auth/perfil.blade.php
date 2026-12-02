@@ -1,48 +1,9 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta
-            name="viewport"
-            content="width=device-width, initial-scale=1"
-        >
-        <meta
-            name="color-scheme"
-            content="light"
-        >
-        <title>Mi perfil · ElectroFix</title>
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    </head>
-    <body class="min-h-screen bg-slate-100 font-sans text-slate-900">
-        <header class="h-20 border-b border-slate-700 bg-slate-900 text-white">
-            <div class="mx-auto flex h-full max-w-[1440px] items-center gap-6 px-6">
-                <a
-                    href="/"
-                    class="flex shrink-0 items-center gap-3 rounded-md focus:outline-2 focus:outline-offset-4 focus:outline-blue-400"
-                    aria-label="ElectroFix, inicio"
-                >
-                    <span class="flex size-10 items-center justify-center rounded-xl bg-blue-600 text-xl font-bold">E</span>
-                    <span class="text-[22px] font-bold tracking-tight">
-                        Electro <span class="text-blue-400">Fix</span>
-                    </span>
-                </a>
-                <div class="hidden h-12 flex-1 items-center rounded-[10px] border border-slate-300 bg-white px-3.5 text-[13px] text-slate-500 lg:flex">
-                    Buscar repuestos, herramientas o modelos de equipo...
-                </div>
-                <div class="ml-auto flex items-center gap-8">
-                    <a
-                        href="{{ route('perfil.show') }}"
-                        class="flex items-center gap-2 rounded-sm text-sm font-semibold focus:outline-2 focus:outline-offset-4 focus:outline-blue-400"
-                    >
-                        <img src="{{ asset('images/figma-usuario.svg') }}" alt="" width="24" height="24">
-                        Mi cuenta
-                        <img src="{{ asset('images/figma-desplegar.svg') }}" alt="" width="16" height="16">
-                    </a>
-                </div>
-            </div>
-        </header>
+@extends('layouts.tienda')
 
-        <main class="mx-auto max-w-[1440px] px-6 pb-16 pt-12">
+@section('title', 'Mi perfil')
+
+@section('content')
+        <div class="mx-auto max-w-[1440px] px-6 pb-16 pt-12">
             <p class="text-xs font-medium text-slate-500">
                 Inicio / Mi cuenta / Mi perfil
             </p>
@@ -224,8 +185,7 @@
                     </section>
                 </div>
             </div>
-        </main>
+        </div>
 
         @include('auth.partials.cambiar_contrasena')
-    </body>
-</html>
+@endsection

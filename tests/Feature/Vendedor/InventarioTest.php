@@ -101,6 +101,28 @@ class InventarioTest extends TestCase
             ->stock_minimo);
     }
 
+    public function test_inventario_compromete_qr_inicial_de_compra_directa(): void
+    {
+        $this->crearUsuario('VENDEDOR');
+        $cliente = $this->crearUsuario('CLIENTE');
+        $variante = $this->crearVariante(stock: 5, stockMinimo: 0);
+        $compra = $this->crearCompraWeb(
+            $cliente->id,
+            $variante['id'],
+            3,
+            'PENDIENTE_PAGO',
+            0,
+        );
+        $this->crearPagoPendiente($compra, now()->addMinutes(3), 100);
+
+        $articulo = app(InventarioService::class)
+            ->datosPantalla([])['variantes']
+                ->firstWhere('id', $variante['id']);
+
+        $this->assertSame(3, (int) $articulo->qr_pendientes);
+        $this->assertSame(2, (int) $articulo->unidades_disponibles);
+    }
+
     public function test_busqueda_filtros_orden_y_tamanos_de_pagina_conservan_consulta_get(): void
     {
         $vendedor = $this->crearUsuario('VENDEDOR');
@@ -853,10 +875,11 @@ class InventarioTest extends TestCase
         int $variante,
         int $cantidad,
         string $estado,
+        int $anticipo = 50,
     ): int {
         $ahora = now();
         $compra = (int) DB::table('compra')->insertGetId([
-            'anticipo' => 50,
+            'anticipo' => $anticipo,
             'total' => 100,
             'estado' => $estado,
             'modalidad_entrega' => 'RETIRO',
@@ -902,10 +925,10 @@ class InventarioTest extends TestCase
         ]);
     }
 
-    private function crearPagoPendiente(int $compra, Carbon $vencimiento): void
+    private function crearPagoPendiente(int $compra, Carbon $vencimiento, int $monto = 50): void
     {
         DB::table('pago')->insert([
-            'monto' => 50,
+            'monto' => $monto,
             'metodo_pago' => 'QR',
             'estado' => 'PENDIENTE',
             'fecha_hora' => $vencimiento->copy()->subMinutes(5),

@@ -17,28 +17,8 @@
     @endphp
 
     <div class="w-full space-y-[23px] pt-5">
-        @if (session('status'))
-            <div
-                role="status"
-                class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div
-                role="alert"
-                class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-                <p class="font-semibold">No se pudo guardar la configuración.</p>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-ui.status />
+        <x-ui.errors title="No se pudo guardar la configuración." />
 
         <section
             aria-labelledby="plazo-reserva-titulo"
@@ -48,7 +28,7 @@
                 <div class="flex items-start gap-3">
                     <span class="flex size-[38px] shrink-0 items-center justify-center rounded-[10px] bg-blue-50">
                         <img
-                            src="{{ asset('images/admin/configuracion/reloj.svg') }}"
+                            src="{{ asset('images/iconos/reloj.svg') }}"
                             alt=""
                             width="21"
                             height="21"
@@ -141,7 +121,7 @@
                     </div>
                     <span class="flex size-[34px] items-center justify-center rounded-[10px] bg-blue-50">
                         <img
-                            src="{{ asset('images/admin/configuracion/total-articulos.svg') }}"
+                            src="{{ asset('images/iconos/total-articulos.svg') }}"
                             alt=""
                             width="21"
                             height="21"
@@ -157,7 +137,7 @@
                     </div>
                     <span class="flex size-[34px] items-center justify-center rounded-[10px] bg-amber-50">
                         <img
-                            src="{{ asset('images/admin/configuracion/sin-minimo.svg') }}"
+                            src="{{ asset('images/iconos/sin-minimo.svg') }}"
                             alt=""
                             width="21"
                             height="21"
@@ -173,7 +153,7 @@
                     </div>
                     <span class="flex size-[34px] items-center justify-center rounded-[10px] bg-emerald-50">
                         <img
-                            src="{{ asset('images/admin/configuracion/configurados.svg') }}"
+                            src="{{ asset('images/iconos/configurados.svg') }}"
                             alt=""
                             width="21"
                             height="21"
@@ -191,7 +171,7 @@
             >
                 <div class="flex min-w-0 items-center gap-2 rounded-lg border border-slate-300 px-3">
                     <img
-                        src="{{ asset('images/admin/configuracion/buscar.svg') }}"
+                        src="{{ asset('images/iconos/buscar.svg') }}"
                         alt=""
                         width="20"
                         height="20"
@@ -309,7 +289,7 @@
                                             <div class="flex items-center gap-3">
                                                 <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-slate-200">
                                                     <img
-                                                        src="{{ asset('images/admin/configuracion/articulo.svg') }}"
+                                                        src="{{ asset('images/iconos/articulo.svg') }}"
                                                         alt=""
                                                         width="19"
                                                         height="19"

@@ -156,7 +156,7 @@ class SesionTest extends TestCase
             'contrasena_confirmation' => 'clave-segura-123',
         ])->assertRedirect(route('sesion.create'));
 
-        $this->get('/')->assertOk();
+        $this->get('/')->assertRedirect(route('tienda.catalogo.index'));
     }
 
     public function test_cuenta_deshabilitada_pierde_la_sesion_en_la_siguiente_peticion_protegida(): void

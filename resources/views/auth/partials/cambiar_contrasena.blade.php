@@ -31,9 +31,7 @@
                     aria-invalid="{{ $errors->has('contrasena_actual') ? 'true' : 'false' }}"
                     class="h-9 w-full rounded-[7px] border border-slate-300 px-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 >
-                @error('contrasena_actual')
-                    <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
-                @enderror
+                <x-form.error name="contrasena_actual" />
             </div>
             <div>
                 <label for="contrasena" class="mb-1.5 block text-[11px] font-semibold">
@@ -49,9 +47,7 @@
                     aria-invalid="{{ $errors->has('contrasena') ? 'true' : 'false' }}"
                     class="h-9 w-full rounded-[7px] border border-slate-300 px-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 >
-                @error('contrasena')
-                    <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
-                @enderror
+                <x-form.error name="contrasena" />
             </div>
             <div>
                 <label for="contrasena_confirmation" class="mb-1.5 block text-[11px] font-semibold">

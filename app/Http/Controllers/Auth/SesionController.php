@@ -40,7 +40,11 @@ class SesionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->route('perfil.show');
+        $rutaDestino = Auth::guard('web')->user()->rol === 'CLIENTE'
+            ? 'tienda.catalogo.index'
+            : 'vendedor.pos.index';
+
+        return redirect()->route($rutaDestino);
     }
 
     public function destroy(Request $request): RedirectResponse

@@ -5,28 +5,8 @@
 
 @section('content')
     <div class="w-full">
-        @if (session('status'))
-            <div
-                role="status"
-                class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div
-                role="alert"
-                class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-                <p class="font-semibold">No se pudo completar la operación.</p>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-ui.status class="mb-5" />
+        <x-ui.errors class="mb-5" />
 
         <div class="flex justify-end">
             <a
@@ -34,7 +14,7 @@
                 class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 text-xs font-semibold text-white hover:bg-blue-700 focus:outline-2 focus:outline-offset-2 focus:outline-blue-700"
             >
                 <img
-                    src="{{ asset('images/admin/personal/agregar.svg') }}"
+                    src="{{ asset('images/iconos/agregar.svg') }}"
                     alt=""
                     width="21"
                     height="21"
@@ -64,7 +44,7 @@
                         aria-hidden="true"
                     >
                         <img
-                            src="{{ asset('images/admin/personal/'.$indicador['icono']) }}"
+                            src="{{ asset('images/iconos/'.$indicador['icono']) }}"
                             alt=""
                             width="21"
                             height="21"
@@ -90,7 +70,7 @@
                 <div class="flex min-w-0 items-center gap-2 rounded-lg border border-slate-300 px-3">
                     <label for="buscar-personal" class="sr-only">Buscar personal</label>
                     <img
-                        src="{{ asset('images/admin/personal/buscar.svg') }}"
+                        src="{{ asset('images/iconos/buscar.svg') }}"
                         alt=""
                         width="20"
                         height="20"
@@ -120,7 +100,7 @@
                         <option value="ADMINISTRADOR" @selected(($filtros['rol'] ?? '') === 'ADMINISTRADOR')>Administrador</option>
                     </select>
                     <img
-                        src="{{ asset('images/admin/personal/desplegar.svg') }}"
+                        src="{{ asset('images/iconos/desplegar-personal.svg') }}"
                         alt=""
                         width="17"
                         height="17"
@@ -140,7 +120,7 @@
                         <option value="0" @selected(($filtros['estado'] ?? '') === '0')>Inactivo</option>
                     </select>
                     <img
-                        src="{{ asset('images/admin/personal/desplegar.svg') }}"
+                        src="{{ asset('images/iconos/desplegar-personal.svg') }}"
                         alt=""
                         width="17"
                         height="17"
@@ -166,7 +146,7 @@
                             @endforeach
                         </select>
                         <img
-                            src="{{ asset('images/admin/personal/desplegar.svg') }}"
+                            src="{{ asset('images/iconos/desplegar-personal.svg') }}"
                             alt=""
                             width="17"
                             height="17"

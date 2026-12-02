@@ -5,28 +5,8 @@
 
 @section('content')
     <div class="w-full space-y-5">
-        @if (session('status'))
-            <div
-                role="status"
-                class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-                {{ session('status') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div
-                role="alert"
-                class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-                <p class="font-semibold">No se pudo completar la operación.</p>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        <x-ui.status />
+        <x-ui.errors />
 
         <div class="flex justify-end">
             <a
@@ -223,22 +203,10 @@
                                     <tr class="text-xs odd:bg-white even:bg-slate-50">
                                         <th scope="row" class="px-4 py-3 font-normal">
                                             <div class="flex min-w-64 items-center gap-3">
-                                                <div class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                                                    @if ($imagen)
-                                                        <img
-                                                            src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($imagen->ruta_url) }}"
-                                                            alt="Fotografía de {{ $variante->producto->nombre }} — {{ $variante->nombre }}"
-                                                            class="size-full object-contain"
-                                                        >
-                                                    @else
-                                                        <span
-                                                            class="text-[10px] font-semibold text-slate-400"
-                                                            aria-hidden="true"
-                                                        >
-                                                            EF
-                                                        </span>
-                                                    @endif
-                                                </div>
+                                                <x-producto.miniatura
+                                                    :imagen="$imagen"
+                                                    :nombre="$variante->producto->nombre.' — '.$variante->nombre"
+                                                />
                                                 <div class="min-w-0">
                                                     <a
                                                         href="{{ route('vendedor.catalogo.edit', $variante->producto->id) }}"
