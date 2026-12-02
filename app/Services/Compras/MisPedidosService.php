@@ -1,0 +1,248 @@
+<?php
+
+namespace App\Services\Compras;
+
+use App\Models\Compra;
+use App\Models\Pago;
+use App\Services\Pagos\ProveedorPagoQr;
+use App\Support\ImagenProducto;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class MisPedidosService
+{
+    public function __construct(private readonly ProveedorPagoQr $simulador) {}
+
+    public function listado(int $clienteId, string $filtro = 'todos', string $buscar = '', string $orden = 'recientes')
+    {
+        $estados = [
+            'curso' => ['PENDIENTE_PAGO', 'PENDIENTE', 'EN_PREPARACION'],
+            'listos' => ['LISTO_PARA_RETIRO'],
+            'finalizados' => ['DESPACHADO', 'ENTREGADO'],
+            'cancelados' => ['CANCELADO'],
+        ];
+        $consulta = Compra::query()
+            ->where('id_cliente', $clienteId)
+            ->withSum([
+                'pagos as monto_confirmado' => fn ($query) => $query->where('estado', 'CONFIRMADO'),
+            ], 'monto')
+            ->withExists([
+                'pagos as tiene_pago_pendiente' => fn ($query) => $query->where('estado', 'PENDIENTE'),
+            ]);
+
+        if (isset($estados[$filtro])) {
+            $consulta->whereIn('estado', $estados[$filtro]);
+        }
+        if ($buscar !== '') {
+            $consulta->whereRaw('LOWER(codigo_compra) LIKE ?', ['%'.mb_strtolower($buscar).'%']);
+        }
+        $direccion = $orden === 'antiguos' ? 'asc' : 'desc';
+        $compras = $consulta->orderBy('fecha_hora', $direccion)
+            ->orderBy('id', $direccion)
+            ->paginate(10)
+            ->withQueryString();
+        $detalles = $this->detalles($compras->pluck('id')->all())->groupBy('id_compra');
+
+        foreach ($compras as $compra) {
+            $compra->setAttribute('resumen_detalles', $detalles->get($compra->id, collect()));
+        }
+
+        return $compras;
+    }
+
+    public function detalle(int $compraId, int $clienteId): object
+    {
+        $compra = Compra::query()
+            ->whereKey($compraId)
+            ->where('id_cliente', $clienteId)
+            ->firstOrFail();
+
+        $detalles = $this->detalles([$compraId]);
+        $pagos = Pago::query()
+            ->where('id_compra', $compraId)
+            ->orderBy('fecha_hora')
+            ->get();
+        $confirmadoCentavos = $this->centavos((string) $pagos->where('estado', 'CONFIRMADO')->sum('monto'));
+        $totalCentavos = $this->centavos((string) $compra->total);
+
+        return (object) [
+            'compra' => $compra,
+            'detalles' => $detalles,
+            'pagos' => $pagos,
+            'pagado' => $confirmadoCentavos / 100,
+            'saldo' => max(0, $totalCentavos - $confirmadoCentavos) / 100,
+            'pago_pendiente' => $pagos->firstWhere('estado', 'PENDIENTE'),
+        ];
+    }
+
+    private function detalles(array $compraIds)
+    {
+        $imagenes = DB::table('imagen_variante')
+            ->select('ruta_url')
+            ->whereColumn('imagen_variante.id_variante_producto', 'variante_producto.id')
+            ->orderBy('orden')
+            ->limit(1);
+
+        return DB::table('detalle_compra')
+            ->join('variante_producto', 'variante_producto.id', '=', 'detalle_compra.id_variante_producto')
+            ->join('producto', 'producto.id', '=', 'variante_producto.id_producto')
+            ->whereIn('detalle_compra.id_compra', $compraIds)
+            ->orderBy('detalle_compra.id_detalle')
+            ->select([
+                'detalle_compra.id_compra',
+                'detalle_compra.cantidad',
+                'detalle_compra.precio_unitario',
+                'producto.nombre as producto',
+                'variante_producto.nombre as variante',
+            ])
+            ->selectSub($imagenes, 'imagen')
+            ->get()
+            ->map(function ($detalle) {
+                $detalle->imagen = ImagenProducto::url($detalle->imagen);
+
+                return $detalle;
+            });
+    }
+
+    public function solicitarEnvio(int $compraId, int $clienteId, string $direccion): void
+    {
+        DB::transaction(function () use ($compraId, $clienteId, $direccion): void {
+            $compra = Compra::query()
+                ->whereKey($compraId)
+                ->where('id_cliente', $clienteId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $pagado = $this->centavos((string) DB::table('pago')
+                ->where('id_compra', $compraId)
+                ->where('estado', 'CONFIRMADO')
+                ->sum('monto'));
+            $total = $this->centavos((string) $compra->total);
+
+            if ($compra->modalidad_entrega !== 'RETIRO'
+                || ! in_array($compra->estado, ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'], true)) {
+                throw ValidationException::withMessages([
+                    'envio' => 'No es posible cambiar la modalidad de entrega en el estado actual.',
+                ]);
+            }
+            if ($pagado < $total) {
+                throw ValidationException::withMessages([
+                    'envio' => 'Completa el pago del saldo antes de solicitar el envío.',
+                ]);
+            }
+
+            $compra->update([
+                'modalidad_entrega' => 'ENVIO',
+                'datos_envio' => $direccion,
+            ]);
+            DB::table('bitacora')->insert([
+                'modulo' => 'PEDIDOS',
+                'accion' => 'ENVIO_EXTERNO_SOLICITADO',
+                'detalle' => 'El cliente solicitó envío externo. Dirección registrada en la compra.',
+                'id_compra' => $compraId,
+                'id_usuario' => $clienteId,
+            ]);
+        }, 3);
+    }
+
+    public function iniciarPagoSaldo(int $compraId, int $clienteId): void
+    {
+        $this->simulador->verificarHabilitacion();
+
+        DB::transaction(function () use ($compraId, $clienteId): void {
+            $compra = Compra::query()
+                ->whereKey($compraId)
+                ->where('id_cliente', $clienteId)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $pagos = DB::table('pago')->where('id_compra', $compraId);
+            if ($pagos->where('estado', 'PENDIENTE')->exists()) {
+                throw ValidationException::withMessages([
+                    'pago' => 'Ya existe un pago pendiente para este pedido.',
+                ]);
+            }
+
+            $confirmado = $this->centavos((string) DB::table('pago')
+                ->where('id_compra', $compraId)
+                ->where('estado', 'CONFIRMADO')
+                ->sum('monto'));
+            $saldoCentavos = $this->centavos((string) $compra->total) - $confirmado;
+            if ((float) $compra->anticipo <= 0
+                || $compra->id_vendedor !== null
+                || ! in_array($compra->estado, ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'], true)
+                || $saldoCentavos <= 0
+                || ($compra->fecha_hora_vencimiento && now()->greaterThan($compra->fecha_hora_vencimiento))) {
+                throw ValidationException::withMessages([
+                    'pago' => 'La reserva no está vigente o no tiene saldo pendiente.',
+                ]);
+            }
+
+            $vence = now()->addMinutes(5);
+            DB::table('pago')->insert([
+                'monto' => number_format($saldoCentavos / 100, 2, '.', ''),
+                'metodo_pago' => 'QR',
+                'estado' => 'PENDIENTE',
+                'fecha_vencimiento_qr' => $vence,
+                'id_compra' => $compraId,
+            ]);
+            $referencia = $this->simulador->generar($compraId, $saldoCentavos);
+            DB::table('bitacora')->insert([
+                'modulo' => 'PAGOS',
+                'accion' => 'QR_SALDO_SIMULADO_GENERADO',
+                'detalle' => 'SIMULACIÓN — no se realiza ningún cobro real. Referencia: '.$referencia,
+                'id_compra' => $compraId,
+                'id_usuario' => $clienteId,
+            ]);
+        }, 3);
+    }
+
+    public function confirmarPagoSaldo(int $compraId, int $clienteId): void
+    {
+        $this->simulador->verificarHabilitacion();
+
+        DB::transaction(function () use ($compraId, $clienteId): void {
+            $compra = Compra::query()
+                ->whereKey($compraId)
+                ->where('id_cliente', $clienteId)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $pago = DB::table('pago')
+                ->where('id_compra', $compraId)
+                ->where('estado', 'PENDIENTE')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $pago
+                || ! in_array($compra->estado, ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'], true)
+                || (float) $compra->anticipo <= 0
+                || now()->greaterThan((new \Illuminate\Support\Carbon($pago->fecha_vencimiento_qr))->addMinutes(2))
+                || ! DB::table('bitacora')
+                    ->where('id_compra', $compraId)
+                    ->where('accion', 'QR_SALDO_SIMULADO_GENERADO')
+                    ->exists()) {
+                throw ValidationException::withMessages([
+                    'pago' => 'El pago del saldo ya no está pendiente o la reserva venció.',
+                ]);
+            }
+
+            DB::table('pago')->where('id', $pago->id)->update([
+                'estado' => 'CONFIRMADO',
+                'fecha_hora_confirmacion' => now(),
+            ]);
+            DB::table('bitacora')->insert([
+                'modulo' => 'PAGOS',
+                'accion' => 'QR_SALDO_SIMULADO_CONFIRMADO',
+                'detalle' => 'SIMULACIÓN — saldo de reserva confirmado sin realizar un cobro real ni modificar stock.',
+                'id_compra' => $compraId,
+                'id_usuario' => $clienteId,
+            ]);
+        }, 3);
+    }
+
+    private function centavos(string $importe): int
+    {
+        [$unidades, $decimales] = array_pad(explode('.', $importe, 2), 2, '00');
+
+        return (int) $unidades * 100 + (int) str_pad(substr($decimales, 0, 2), 2, '0');
+    }
+}

@@ -68,6 +68,12 @@
                 </div>
                 <div class="ml-auto flex shrink-0 items-center gap-3 sm:ml-0 sm:gap-4 xl:justify-self-end">
                     @if (auth()->user()?->rol === 'CLIENTE' && (int) auth()->user()->estado === 1)
+                        <a
+                            href="{{ route('tienda.pedidos.index') }}"
+                            class="hidden text-sm font-semibold text-slate-100 hover:text-blue-300 sm:inline"
+                        >
+                            Mis pedidos
+                        </a>
                         @php
                             $carritoSesion = session('tienda.carrito', []);
                             $contadorCarrito = ($carritoSesion['cliente_id'] ?? null) === auth()->id()

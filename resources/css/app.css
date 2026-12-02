@@ -8,3 +8,22 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+@media print {
+    body * {
+        visibility: hidden !important;
+    }
+
+    [data-comprobante],
+    [data-comprobante] * {
+        visibility: visible !important;
+    }
+
+    [data-comprobante] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+}

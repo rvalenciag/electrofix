@@ -172,6 +172,10 @@ document.querySelectorAll('[data-dialog-close]').forEach((button) => {
     });
 });
 
+document.querySelectorAll('[data-print-receipt]').forEach((button) => {
+    button.addEventListener('click', () => window.print());
+});
+
 document.querySelectorAll('dialog[data-open-on-load="true"]').forEach((dialog) => {
     if (dialog instanceof HTMLDialogElement) {
         if (dialog.open) {
@@ -336,6 +340,147 @@ document.querySelectorAll('[data-catalogo-listado]').forEach((listado) => {
         if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
 
         event.preventDefault();
+        window.clearTimeout(temporizador);
+        actualizarListado(url);
+    });
+
+    window.addEventListener('popstate', () => {
+        window.clearTimeout(temporizador);
+        actualizarListado(new URL(window.location.href), false);
+    });
+});
+
+document.querySelectorAll('[data-pedidos-listado]').forEach((listado) => {
+    let temporizador = null;
+    let secuencia = 0;
+
+    const ocultarBoton = () => {
+        const boton = listado.querySelector('[data-pedidos-submit]');
+        if (boton instanceof HTMLElement) boton.hidden = true;
+    };
+
+    const urlDesdeFormulario = () => {
+        const formulario = listado.querySelector('[data-pedidos-formulario]');
+        if (!(formulario instanceof HTMLFormElement)) return null;
+
+        const url = new URL(formulario.action, window.location.origin);
+        new FormData(formulario).forEach((valor, clave) => {
+            const texto = String(valor).trim();
+            if (texto !== '') url.searchParams.set(clave, texto);
+        });
+
+        return url;
+    };
+
+    const actualizarListado = async (url, agregarHistorial = true) => {
+        const version = ++secuencia;
+        listado.setAttribute('aria-busy', 'true');
+        const estado = listado.querySelector('[data-pedidos-estado]');
+        if (estado instanceof HTMLElement) estado.textContent = 'Actualizando pedidos…';
+
+        try {
+            const respuesta = await fetch(url, {
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'text/html',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            if (!respuesta.ok) throw new Error('No se pudo actualizar el listado.');
+
+            const documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+            const nuevoListado = documento.querySelector('[data-pedidos-listado]');
+            if (!(nuevoListado instanceof HTMLElement)) throw new Error('Respuesta incompleta.');
+            if (version !== secuencia) return;
+
+            const activo = document.activeElement;
+            const idActivo = activo instanceof HTMLElement && listado.contains(activo) ? activo.id : '';
+            const inicio = activo instanceof HTMLInputElement ? activo.selectionStart : null;
+            const fin = activo instanceof HTMLInputElement ? activo.selectionEnd : null;
+
+            listado.innerHTML = nuevoListado.innerHTML;
+            ocultarBoton();
+            if (agregarHistorial) window.history.pushState({}, '', url);
+
+            if (idActivo) {
+                const reemplazo = document.getElementById(idActivo);
+                if (reemplazo instanceof HTMLElement) {
+                    reemplazo.focus();
+                    if (reemplazo instanceof HTMLInputElement && inicio !== null && fin !== null) {
+                        reemplazo.setSelectionRange(inicio, fin);
+                    }
+                }
+            }
+
+            const nuevoEstado = listado.querySelector('[data-pedidos-estado]');
+            if (nuevoEstado instanceof HTMLElement) nuevoEstado.textContent = 'Pedidos actualizados.';
+        } catch {
+            if (version === secuencia) {
+                const estadoActual = listado.querySelector('[data-pedidos-estado]');
+                if (estadoActual instanceof HTMLElement) {
+                    estadoActual.textContent = 'No se pudieron actualizar los pedidos. Inténtalo de nuevo.';
+                    estadoActual.classList.remove('sr-only');
+                    estadoActual.classList.add('mt-3', 'text-sm', 'text-red-700');
+                }
+                const boton = listado.querySelector('[data-pedidos-submit]');
+                if (boton instanceof HTMLElement) boton.hidden = false;
+            }
+        } finally {
+            if (version === secuencia) listado.removeAttribute('aria-busy');
+        }
+    };
+
+    if (!(listado.querySelector('[data-pedidos-formulario]') instanceof HTMLFormElement)) return;
+    ocultarBoton();
+
+    listado.addEventListener('input', (evento) => {
+        if (!(evento.target instanceof HTMLInputElement) || evento.target.name !== 'buscar') return;
+
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        temporizador = window.setTimeout(() => {
+            const url = urlDesdeFormulario();
+            if (url) actualizarListado(url);
+        }, 500);
+    });
+
+    listado.addEventListener('change', (evento) => {
+        if (!(evento.target instanceof HTMLSelectElement) || evento.target.name !== 'orden') return;
+
+        window.clearTimeout(temporizador);
+        const url = urlDesdeFormulario();
+        if (url) actualizarListado(url);
+    });
+
+    listado.addEventListener('submit', (evento) => {
+        if (evento.target !== listado.querySelector('[data-pedidos-formulario]')) return;
+
+        evento.preventDefault();
+        window.clearTimeout(temporizador);
+        const url = urlDesdeFormulario();
+        if (url) actualizarListado(url);
+    });
+
+    listado.addEventListener('click', (evento) => {
+        if (!(evento.target instanceof Element)) return;
+        const enlace = evento.target.closest('[data-pedidos-filtro], [data-pedidos-paginacion] a');
+        if (!(enlace instanceof HTMLAnchorElement)
+            || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+
+        const urlEnlace = new URL(enlace.href, window.location.origin);
+        if (urlEnlace.origin !== window.location.origin || urlEnlace.pathname !== window.location.pathname) return;
+
+        const url = urlDesdeFormulario();
+        if (!url) return;
+        if (enlace.hasAttribute('data-pedidos-filtro')) {
+            url.searchParams.set('filtro', enlace.dataset.pedidosFiltro);
+            const filtroActual = listado.querySelector('[data-pedidos-formulario] input[name="filtro"]');
+            if (filtroActual instanceof HTMLInputElement) filtroActual.value = enlace.dataset.pedidosFiltro;
+        } else if (urlEnlace.searchParams.has('page')) {
+            url.searchParams.set('page', urlEnlace.searchParams.get('page'));
+        }
+
+        evento.preventDefault();
         window.clearTimeout(temporizador);
         actualizarListado(url);
     });

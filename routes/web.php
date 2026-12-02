@@ -12,6 +12,7 @@ use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\Tienda\CarritoController;
 use App\Http\Controllers\Tienda\CatalogoController as TiendaCatalogoController;
 use App\Http\Controllers\Tienda\CheckoutController;
+use App\Http\Controllers\Tienda\MisPedidosController;
 use App\Http\Controllers\Vendedor\CatalogoController;
 use App\Http\Controllers\Vendedor\InventarioController;
 use App\Http\Controllers\Vendedor\PosController;
@@ -66,6 +67,29 @@ Route::prefix('carrito')
         Route::post('/pedidos/{compra}/cancelar', [CheckoutController::class, 'cancelar'])
             ->whereNumber('compra')
             ->name('pagos.cancelar')
+            ->block(30, 10);
+    });
+
+Route::prefix('mis-pedidos')
+    ->name('tienda.pedidos.')
+    ->middleware(['auth', 'cuenta.activa', 'rol:CLIENTE'])
+    ->group(function (): void {
+        Route::get('/', [MisPedidosController::class, 'index'])
+            ->name('index');
+        Route::get('/{compra}', [MisPedidosController::class, 'show'])
+            ->whereNumber('compra')
+            ->name('show');
+        Route::post('/{compra}/envio', [MisPedidosController::class, 'solicitarEnvio'])
+            ->whereNumber('compra')
+            ->name('envio.store')
+            ->block(30, 10);
+        Route::post('/{compra}/pago-saldo', [MisPedidosController::class, 'iniciarPagoSaldo'])
+            ->whereNumber('compra')
+            ->name('pago-saldo.store')
+            ->block(30, 10);
+        Route::post('/{compra}/pago-saldo/confirmar', [MisPedidosController::class, 'confirmarPagoSaldo'])
+            ->whereNumber('compra')
+            ->name('pago-saldo.confirmar')
             ->block(30, 10);
     });
 

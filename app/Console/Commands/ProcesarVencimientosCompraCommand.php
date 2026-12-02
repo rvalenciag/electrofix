@@ -25,6 +25,22 @@ class ProcesarVencimientosCompraCommand extends Command
             $this->expirarQr((int) $compraId);
         }
 
+        $pagosSaldo = DB::table('pago')
+            ->join('compra', 'compra.id', '=', 'pago.id_compra')
+            ->where('pago.estado', 'PENDIENTE')
+            ->where('compra.estado', '<>', 'PENDIENTE_PAGO')
+            ->whereRaw("pago.fecha_vencimiento_qr + INTERVAL '2 minutes' <= CURRENT_TIMESTAMP")
+            ->select('pago.id', 'compra.id as compra_id', 'compra.id_cliente')
+            ->get();
+
+        foreach ($pagosSaldo as $pago) {
+            $this->expirarPagoSaldo(
+                (int) $pago->id,
+                (int) $pago->compra_id,
+                $pago->id_cliente === null ? null : (int) $pago->id_cliente,
+            );
+        }
+
         $reservas = DB::table('compra')
             ->whereNull('id_vendedor')
             ->whereIn('estado', ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'])
@@ -137,6 +153,36 @@ class ProcesarVencimientosCompraCommand extends Command
             DB::table('compra')->where('id', $compraId)->update([
                 'estado' => 'CANCELADO',
                 'fecha_hora_cancelacion' => now(),
+            ]);
+        }, 3);
+    }
+
+    private function expirarPagoSaldo(int $pagoId, int $compraId, ?int $clienteId): void
+    {
+        DB::transaction(function () use ($pagoId, $compraId, $clienteId): void {
+            $compra = DB::table('compra')
+                ->where('id', $compraId)
+                ->lockForUpdate()
+                ->first();
+            $pago = DB::table('pago')
+                ->where('id', $pagoId)
+                ->where('id_compra', $compraId)
+                ->where('estado', 'PENDIENTE')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $compra || ! $pago || $compra->estado === 'PENDIENTE_PAGO'
+                || now()->lessThanOrEqualTo(Carbon::parse($pago->fecha_vencimiento_qr)->addMinutes(2))) {
+                return;
+            }
+
+            DB::table('pago')->where('id', $pagoId)->update(['estado' => 'EXPIRADO']);
+            DB::table('bitacora')->insert([
+                'modulo' => 'PAGOS',
+                'accion' => 'QR_SALDO_EXPIRADO',
+                'detalle' => 'Intento simulado de pago del saldo expirado; la reserva no se cancela por este vencimiento.',
+                'id_compra' => $compraId,
+                'id_usuario' => $clienteId,
             ]);
         }, 3);
     }
