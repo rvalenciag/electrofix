@@ -324,7 +324,11 @@
                     aria-label="Paginación de operaciones POS"
                     class="mt-4"
                 >
-                    {{ $ventas->onEachSide(1)->links() }}
+                    {{ $ventas->links('pagination.electrofix', [
+                        'nombreElementos' => 'operaciones POS',
+                        'mostrarResumen' => false,
+                        'clasesContenedor' => 'border-0 px-0 py-0 sm:justify-end',
+                    ]) }}
                 </nav>
             @endif
         </section>

@@ -120,7 +120,7 @@
                                 width="24"
                                 height="24"
                             >
-                            Iniciar sesión para usar el carrito
+                            Carrito
                         </a>
                     @endif
                     @guest

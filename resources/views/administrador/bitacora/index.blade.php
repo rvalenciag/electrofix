@@ -182,21 +182,10 @@
                     </tbody>
                 </table>
             </div>
-            <footer class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-slate-500">
-                <span>
-                    @if ($registros->total() > 0)
-                        Mostrando {{ $registros->firstItem() }}–{{ $registros->lastItem() }}
-                        de {{ number_format($registros->total(), 0, ',', '.') }} eventos
-                    @else
-                        Mostrando 0 eventos
-                    @endif
-                </span>
-                <div class="flex items-center gap-2">
-                    <span>Por página</span>
-                    <span class="rounded-md border border-slate-300 px-3 py-2">10</span>
-                    {{ $registros->links('administrador.bitacora.pagination') }}
-                </div>
-            </footer>
+            {{ $registros->links('pagination.electrofix', [
+                'nombreElementos' => 'eventos',
+                'mostrarCantidadPorPagina' => true,
+            ]) }}
         </section>
 
         @if ($registroNoDisponible)

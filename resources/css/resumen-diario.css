@@ -1,9 +1,6 @@
-.resumen-diario-layout {
-    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-}
-
 .resumen-diario-main {
     padding: 48px 33px 32px 39px !important;
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
 @media (max-width: 1023px) {

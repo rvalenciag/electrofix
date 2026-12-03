@@ -10,16 +10,6 @@ html.js .js-only {
     padding: 0 !important;
 }
 
-.pos-logo-row {
-    padding: 25px 24px 16px;
-}
-
-.pos-logo-row > span:first-child {
-    width: 39px;
-    height: 39px;
-    border-radius: 10px;
-}
-
 .pos-topbar {
     padding-left: 36px;
 }
@@ -31,25 +21,6 @@ html.js .js-only {
 .pos-screen {
     min-height: calc(100vh - 77px);
     padding: 48px 33px 32px 34px;
-}
-
-.pos-navigation > a,
-.pos-navigation-placeholder {
-    min-height: 43px;
-}
-
-.pos-navigation > a:first-of-type {
-    margin-top: 20px;
-}
-
-.pos-navigation-placeholder {
-    display: flex;
-    align-items: center;
-    margin-top: 12px;
-    padding: 0 18px;
-    color: #cbd5e1;
-    font-size: 14px;
-    font-weight: 500;
 }
 
 .pos-topbar {
@@ -198,60 +169,6 @@ html.no-js .pos-search-submit {
     justify-content: space-between;
     gap: 16px 12px;
     margin-top: 20px;
-}
-
-.pos-pagination {
-    display: flex;
-    min-height: 42px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 16px;
-    color: #64748b;
-    font-size: 12px;
-}
-
-.pos-pagination-summary {
-    margin: 0;
-}
-
-.pos-pagination-controls {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 5px;
-}
-
-.pos-page-link {
-    display: inline-flex;
-    min-width: 34px;
-    min-height: 34px;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    background: #fff;
-    padding: 0 9px;
-    color: #0f172a;
-    text-decoration: none;
-}
-
-.pos-page-link:hover,
-.pos-page-link:focus-visible {
-    border-color: #2563eb;
-    outline: 2px solid #bfdbfe;
-    outline-offset: 1px;
-}
-
-.pos-page-link[aria-disabled="true"] {
-    color: #94a3b8;
-}
-
-.pos-page-link--active {
-    border-color: #2563eb;
-    background: #2563eb;
-    color: #fff;
-    font-weight: 600;
 }
 
 .pos-product-card {

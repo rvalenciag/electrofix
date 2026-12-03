@@ -129,6 +129,8 @@
                 </tbody>
             </table>
         </div>
-        <div class="mt-5" data-gestion-pedidos-paginacion>{{ $compras->links() }}</div>
+        <div class="mt-5" data-gestion-pedidos-paginacion>
+            {{ $compras->links('pagination.electrofix', ['nombreElementos' => 'pedidos']) }}
+        </div>
     </section>
 @endsection

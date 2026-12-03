@@ -293,7 +293,11 @@
                             </form>
                         </div>
                         <div data-cambios-paginacion>
-                            {{ $compras->links() }}
+                            {{ $compras->links('pagination.electrofix', [
+                                'nombreElementos' => 'operaciones',
+                                'mostrarResumen' => false,
+                                'clasesContenedor' => 'border-0 px-0 py-0 sm:justify-end',
+                            ]) }}
                         </div>
                     </div>
 

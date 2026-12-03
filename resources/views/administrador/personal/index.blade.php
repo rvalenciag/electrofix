@@ -295,14 +295,8 @@
                         </table>
                     </div>
 
-                    <div class="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                        <p class="text-xs text-slate-500">
-                            Mostrando {{ $personal->firstItem() }}–{{ $personal->lastItem() }}
-                            de {{ $personal->total() }} cuentas
-                        </p>
-                        <div data-admin-search-pagination="personal">
-                            {{ $personal->links() }}
-                        </div>
+                    <div data-admin-search-pagination="personal">
+                        {{ $personal->links('pagination.electrofix', ['nombreElementos' => 'cuentas']) }}
                     </div>
                 @endif
             </div>

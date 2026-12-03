@@ -193,6 +193,8 @@
                 </div>
             @endforelse
         </div>
-        <div class="mt-5" data-pedidos-paginacion>{{ $compras->links() }}</div>
+        <div class="mt-5" data-pedidos-paginacion>
+            {{ $compras->links('pagination.electrofix', ['nombreElementos' => 'pedidos']) }}
+        </div>
     </section>
 @endsection

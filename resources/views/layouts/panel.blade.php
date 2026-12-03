@@ -8,34 +8,18 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="min-h-screen bg-slate-100 font-sans text-slate-900">
-        <div
-            @class([
-                'min-h-screen lg:flex',
-                'resumen-diario-layout' => request()->routeIs('vendedor.resumen-diario.*'),
-            ])
-        >
+        <div class="min-h-screen lg:flex">
             <aside
-                @class([
-                    'bg-slate-900 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[258px] lg:shrink-0 lg:flex-col lg:overflow-y-auto',
-                    'pos-sidebar' => request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'),
-                ])
+                class="bg-slate-900 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[258px] lg:shrink-0 lg:flex-col lg:overflow-y-auto"
             >
-                <div
-                    @class([
-                        'flex items-center gap-3 px-5 py-5',
-                        'pos-logo-row' => request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'),
-                    ])
-                >
+                <div class="flex items-center gap-3 px-5 py-5">
                     <span class="flex size-10 items-center justify-center rounded-[11px] bg-blue-600 text-[23px] font-bold">E</span>
                     <span class="text-xl font-bold">Electro <span class="text-blue-400">Fix</span></span>
                 </div>
 
                 <nav
                     aria-label="Navegación del panel"
-                    @class([
-                        'px-3 pb-4 lg:pt-3',
-                        'pos-navigation' => request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'),
-                    ])
+                    class="px-3 pb-4 lg:pt-3"
                 >
                     <p class="px-3 text-[11px] font-bold text-slate-400">GESTIÓN COMERCIAL</p>
                     <x-layout.panel-link

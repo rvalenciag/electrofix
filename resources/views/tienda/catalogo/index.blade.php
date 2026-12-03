@@ -163,7 +163,7 @@
                             @endforeach
                         </div>
                         <div class="mt-6" data-catalogo-paginacion>
-                            {{ $variantes->onEachSide(1)->links('pagination.electrofix', ['nombreElementos' => 'variantes']) }}
+                            {{ $variantes->links('pagination.electrofix', ['nombreElementos' => 'variantes']) }}
                         </div>
                     @endif
                 </section>
