@@ -11,7 +11,7 @@
     @else
         <p class="text-sm font-medium text-slate-500">Panel interno / ElectroFix</p>
     @endif
-    @if (request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'))
+    @if (request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*', 'admin.reportes.*'))
         <label class="pos-global-search">
             <span class="sr-only">Buscar en el sistema</span>
             <input type="search" placeholder="Buscar en el sistema..." disabled>

@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\Administrador\BitacoraController;
 use App\Http\Controllers\Administrador\CampoCategoriaController;
 use App\Http\Controllers\Administrador\CategoriaController;
 use App\Http\Controllers\Administrador\ConfiguracionController;
 use App\Http\Controllers\Administrador\EquipoController;
 use App\Http\Controllers\Administrador\MarcaController;
 use App\Http\Controllers\Administrador\PersonalController;
+use App\Http\Controllers\Administrador\ReportesController;
 use App\Http\Controllers\Auth\PerfilController;
 use App\Http\Controllers\Auth\RegistroController;
 use App\Http\Controllers\Auth\SesionController;
@@ -127,6 +129,9 @@ Route::prefix('admin')
     ->name('admin.')
     ->middleware(['auth', 'cuenta.activa', 'rol:ADMINISTRADOR'])
     ->group(function (): void {
+        Route::get('/bitacora', [BitacoraController::class, 'index'])
+            ->name('bitacora.index');
+
         Route::get('/categorias', [CategoriaController::class, 'index'])
             ->name('categorias.index');
         Route::post('/categorias', [CategoriaController::class, 'store'])
@@ -185,6 +190,10 @@ Route::prefix('admin')
 
         Route::get('/configuracion', [ConfiguracionController::class, 'index'])
             ->name('configuracion.index');
+        Route::get('/reportes', [ReportesController::class, 'index'])
+            ->name('reportes.index');
+        Route::get('/reportes/exportar', [ReportesController::class, 'exportar'])
+            ->name('reportes.exportar');
         Route::put('/configuracion/plazo-reserva', [ConfiguracionController::class, 'actualizarPlazo'])
             ->name('configuracion.plazo.update');
         Route::put(

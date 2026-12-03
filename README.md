@@ -188,8 +188,6 @@ La configuración de autenticación apunta al modelo `App\Models\Usuario` y a la
 - Roles: `CLIENTE`, `VENDEDOR` y `ADMINISTRADOR`.
 - Sesiones: guard `web` y tabla técnica `sessions` de Laravel.
 
-La tabla de usuarios del dominio es `usuario`, no `users`. Las pantallas y flujos de autenticación se implementarán como parte de los casos de uso; esta configuración inicial por sí sola no implica que estén terminados.
-
 ## Pruebas
 
 Antes de ejecutar pruebas que accedan a datos, configura una base PostgreSQL **separada** de la de desarrollo y prepara allí el esquema de dominio y las tablas técnicas. Las pruebas que dependen de los triggers y restricciones del dominio no deben asumir que SQLite los reproduce.

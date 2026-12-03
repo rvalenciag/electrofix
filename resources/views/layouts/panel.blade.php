@@ -107,20 +107,18 @@
                         >
                             Configuración
                         </x-layout.panel-link>
-                        <span
-                            class="mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold text-slate-400"
-                            aria-disabled="true"
-                            title="No disponible"
+                        <x-layout.panel-link
+                            :href="route('admin.reportes.index')"
+                            :active="request()->routeIs('admin.reportes.*')"
                         >
-                            Reportes <span class="sr-only">— No disponible</span>
-                        </span>
-                        <span
-                            class="mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold text-slate-400"
-                            aria-disabled="true"
-                            title="No disponible"
+                            Reportes
+                        </x-layout.panel-link>
+                        <x-layout.panel-link
+                            :href="route('admin.bitacora.index')"
+                            :active="request()->routeIs('admin.bitacora.*')"
                         >
-                            Bitácora <span class="sr-only">— No disponible</span>
-                        </span>
+                            Bitácora
+                        </x-layout.panel-link>
                     </nav>
                 @endif
 
@@ -160,6 +158,7 @@
                     'py-2' => request()->routeIs('vendedor.pedidos.show'),
                     'pos-main' => request()->routeIs('vendedor.pos.*'),
                     'resumen-diario-main' => request()->routeIs('vendedor.resumen-diario.*'),
+                    'reportes-main' => request()->routeIs('admin.reportes.*'),
                 ])>
                     @yield('content')
                 </main>
