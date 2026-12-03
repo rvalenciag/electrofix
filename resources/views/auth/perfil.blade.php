@@ -54,10 +54,10 @@
                             ◉ &nbsp; Mis datos
                         </a>
                         <a
-                            href="#seguridad"
+                            href="{{ route('tienda.pedidos.index') }}"
                             class="mt-2 block rounded-[10px] px-3 py-3 text-sm text-slate-700 hover:bg-slate-50 focus:outline-2 focus:outline-blue-600"
                         >
-                            ◈ &nbsp; Seguridad
+                            ▣ &nbsp; Mis pedidos
                         </a>
                         <form method="POST" action="{{ route('sesion.destroy') }}" class="mt-2">
                             @csrf

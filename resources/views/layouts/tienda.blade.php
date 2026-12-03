@@ -68,12 +68,6 @@
                 </div>
                 <div class="ml-auto flex shrink-0 items-center gap-3 sm:ml-0 sm:gap-4 xl:justify-self-end">
                     @if (auth()->user()?->rol === 'CLIENTE' && (int) auth()->user()->estado === 1)
-                        <a
-                            href="{{ route('tienda.pedidos.index') }}"
-                            class="hidden text-sm font-semibold text-slate-100 hover:text-blue-300 sm:inline"
-                        >
-                            Mis pedidos
-                        </a>
                         @php
                             $carritoSesion = session('tienda.carrito', []);
                             $contadorCarrito = ($carritoSesion['cliente_id'] ?? null) === auth()->id()
@@ -137,24 +131,67 @@
                             Iniciar sesión
                         </a>
                     @else
-                        <a
-                            href="{{ route('perfil.show') }}"
-                            class="inline-flex items-center gap-2 text-sm font-semibold text-slate-100 hover:text-blue-300"
-                        >
-                            <img
-                                src="{{ asset('images/iconos/usuario.svg') }}"
-                                alt=""
-                                width="24"
-                                height="24"
+                        <div class="relative" data-mi-cuenta>
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-2 text-sm font-semibold text-slate-100 hover:text-blue-300 focus:outline-2 focus:outline-offset-4 focus:outline-blue-300"
+                                aria-expanded="false"
+                                aria-controls="menu-mi-cuenta"
+                                data-mi-cuenta-toggle
                             >
-                            Mi cuenta
-                            <img
-                                src="{{ asset('images/iconos/desplegar-cuenta.svg') }}"
-                                alt=""
-                                width="16"
-                                height="16"
+                                <img
+                                    src="{{ asset('images/iconos/usuario.svg') }}"
+                                    alt=""
+                                    width="24"
+                                    height="24"
+                                >
+                                Mi cuenta
+                                <img
+                                    src="{{ asset('images/iconos/desplegar-cuenta.svg') }}"
+                                    alt=""
+                                    width="16"
+                                    height="16"
+                                >
+                            </button>
+                            <nav
+                                id="menu-mi-cuenta"
+                                aria-label="Menú de Mi cuenta"
+                                class="absolute right-0 top-full z-50 mt-2 w-[252px] rounded-[12px] border border-slate-200 bg-white p-2 text-slate-900 shadow-[0_10px_22px_rgba(15,23,42,0.17)]"
+                                data-mi-cuenta-menu
+                                hidden
                             >
-                        </a>
+                                <p class="px-[9px] py-1 text-xs font-semibold text-slate-500">
+                                    Mi cuenta
+                                </p>
+                                <div class="my-1 border-t border-slate-300"></div>
+                                <a
+                                    href="{{ route('perfil.show') }}"
+                                    @if (request()->routeIs('perfil.show')) aria-current="page" @endif
+                                    class="block rounded-lg px-[11px] py-2 text-[13px] font-semibold hover:bg-blue-50 focus:bg-blue-50 focus:outline-none {{ request()->routeIs('perfil.show') ? 'bg-blue-50 text-blue-600' : 'text-slate-900' }}"
+                                >
+                                    Mi perfil
+                                </a>
+                                @if (auth()->user()?->rol === 'CLIENTE' && (int) auth()->user()->estado === 1)
+                                    <a
+                                        href="{{ route('tienda.pedidos.index') }}"
+                                        @if (request()->routeIs('tienda.pedidos.*')) aria-current="page" @endif
+                                        class="block rounded-lg px-[11px] py-2 text-[13px] font-medium text-slate-900 hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
+                                    >
+                                        Mis pedidos
+                                    </a>
+                                @endif
+                                <div class="my-1 border-t border-slate-300"></div>
+                                <form method="POST" action="{{ route('sesion.destroy') }}">
+                                    @csrf
+                                    <button
+                                        type="submit"
+                                        class="w-full rounded-lg px-[11px] py-2 text-left text-[13px] font-medium text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none"
+                                    >
+                                        Cerrar sesión
+                                    </button>
+                                </form>
+                            </nav>
+                        </div>
                     @endguest
                 </div>
             </div>

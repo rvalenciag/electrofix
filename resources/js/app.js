@@ -9,6 +9,38 @@ document.querySelectorAll('[data-dialog-open]').forEach((button) => {
     });
 });
 
+document.querySelectorAll('[data-mi-cuenta]').forEach((contenedor) => {
+    const boton = contenedor.querySelector('[data-mi-cuenta-toggle]');
+    const menu = contenedor.querySelector('[data-mi-cuenta-menu]');
+
+    if (!(boton instanceof HTMLButtonElement) || !(menu instanceof HTMLElement)) return;
+
+    const cerrarMenu = (devolverFoco = false) => {
+        menu.hidden = true;
+        boton.setAttribute('aria-expanded', 'false');
+
+        if (devolverFoco) boton.focus();
+    };
+
+    boton.addEventListener('click', () => {
+        const abrir = menu.hidden;
+        menu.hidden = !abrir;
+        boton.setAttribute('aria-expanded', String(abrir));
+    });
+
+    document.addEventListener('click', (evento) => {
+        if (evento.target instanceof Node && !contenedor.contains(evento.target)) {
+            cerrarMenu();
+        }
+    });
+
+    document.addEventListener('keydown', (evento) => {
+        if (evento.key === 'Escape' && !menu.hidden) {
+            cerrarMenu(true);
+        }
+    });
+});
+
 document.querySelectorAll('[data-checkout-form]').forEach((form) => {
     if (!(form instanceof HTMLFormElement)) return;
 
@@ -625,10 +657,32 @@ document.addEventListener('click', (evento) => {
 
 document.querySelectorAll('[data-detalle-producto]').forEach((detalle) => {
     let secuenciaDetalle = 0;
+    const formularioCarrito = document.getElementById('agregar-carrito-form');
+
+    const sincronizarVarianteCarrito = (variante) => {
+        if (!(formularioCarrito instanceof HTMLFormElement)
+            || !(variante instanceof HTMLInputElement)) return;
+
+        const campoVariante = formularioCarrito.querySelector('[data-carrito-variante]');
+        if (!(campoVariante instanceof HTMLInputElement)) return;
+
+        campoVariante.value = variante.value;
+        campoVariante.dataset.disponibles = variante.dataset.disponibles || '0';
+        campoVariante.dataset.revision = variante.dataset.revision || 'false';
+    };
+
+    const habilitarBotonesAgregar = (deshabilitados) => {
+        document.querySelectorAll(
+            'button[type="submit"][form="agregar-carrito-form"]',
+        ).forEach((boton) => {
+            if (boton instanceof HTMLButtonElement) boton.disabled = deshabilitados;
+        });
+    };
 
     const actualizarDetalle = async (url, agregarHistorial = true) => {
         const version = ++secuenciaDetalle;
         detalle.setAttribute('aria-busy', 'true');
+        habilitarBotonesAgregar(true);
         const estado = detalle.querySelector('[data-detalle-estado]');
         if (estado instanceof HTMLElement) estado.textContent = 'Actualizando variante…';
 
@@ -647,18 +701,36 @@ document.querySelectorAll('[data-detalle-producto]').forEach((detalle) => {
             if (!(nuevoDetalle instanceof HTMLElement) || version !== secuenciaDetalle) return;
 
             detalle.innerHTML = nuevoDetalle.innerHTML;
+            const varianteActual = detalle.querySelector('[data-seleccionar-variante]:checked');
+            if (varianteActual instanceof HTMLInputElement) {
+                detalle.dataset.varianteSeleccionada = varianteActual.value;
+                sincronizarVarianteCarrito(varianteActual);
+            }
             if (agregarHistorial) window.history.pushState({}, '', url);
             const nuevoEstado = detalle.querySelector('[data-detalle-estado]');
             if (nuevoEstado instanceof HTMLElement) nuevoEstado.textContent = 'Variante actualizada.';
         } catch {
             if (version === secuenciaDetalle) {
+                const varianteAnterior = detalle.dataset.varianteSeleccionada;
+                const selectorAnterior = Array.from(
+                    detalle.querySelectorAll('[data-seleccionar-variante]'),
+                ).find((variante) => variante.value === varianteAnterior);
+
+                if (selectorAnterior instanceof HTMLInputElement) {
+                    selectorAnterior.checked = true;
+                    sincronizarVarianteCarrito(selectorAnterior);
+                }
+
                 const estadoActual = detalle.querySelector('[data-detalle-estado]');
                 if (estadoActual instanceof HTMLElement) {
                     estadoActual.textContent = 'No se pudo actualizar la variante. Inténtalo de nuevo.';
                 }
             }
         } finally {
-            if (version === secuenciaDetalle) detalle.removeAttribute('aria-busy');
+            if (version === secuenciaDetalle) {
+                detalle.setAttribute('aria-busy', 'false');
+                habilitarBotonesAgregar(false);
+            }
         }
     };
 
@@ -666,8 +738,7 @@ document.querySelectorAll('[data-detalle-producto]').forEach((detalle) => {
         const control = event.target;
         if (!(control instanceof HTMLInputElement) || !control.matches('[data-seleccionar-variante]')) return;
 
-        const varianteCarrito = detalle.querySelector('[data-carrito-variante]');
-        if (varianteCarrito instanceof HTMLInputElement) varianteCarrito.value = control.value;
+        sincronizarVarianteCarrito(control);
         actualizarDetalle(new URL(control.dataset.url, window.location.origin));
     });
 
@@ -774,8 +845,9 @@ function enviarCambioCarrito(form) {
 
 async function procesarCambioCarrito(form) {
     const contenedor = document.querySelector('[data-carrito]');
+    const detalle = document.querySelector('[data-detalle-producto]');
     const estado = contenedor?.querySelector('[data-carrito-estado]')
-        || document.querySelector('[data-detalle-estado]');
+        || detalle?.querySelector('[data-detalle-estado]');
     const boton = form.querySelector('button[type="submit"]');
     const botones = Array.from(form.querySelectorAll('button'));
     if (form.id) {
@@ -783,6 +855,13 @@ async function procesarCambioCarrito(form) {
     }
 
     if (!(contenedor instanceof HTMLElement) && !(form.matches('[data-carrito-agregar]'))) return;
+    if (detalle instanceof HTMLElement && detalle.getAttribute('aria-busy') === 'true') {
+        if (estado instanceof HTMLElement) {
+            estado.textContent = 'Espera a que termine de actualizarse la variante.';
+        }
+
+        return;
+    }
 
     botones.forEach((elemento) => { elemento.disabled = true; });
     contenedor?.setAttribute('aria-busy', 'true');
@@ -808,6 +887,10 @@ async function procesarCambioCarrito(form) {
         }
 
         aplicarCarrito(resultado.carrito);
+        if (form.matches('[data-carrito-agregar]')) {
+            const cantidad = detalle?.querySelector('[data-cantidad]');
+            if (cantidad instanceof HTMLInputElement) cantidad.value = '1';
+        }
         if (estado instanceof HTMLElement) estado.textContent = resultado.mensaje;
     } catch (error) {
         const mensaje = error instanceof Error

@@ -38,13 +38,38 @@ class CarritoController extends Controller
 
     public function store(AgregarCarritoRequest $request): JsonResponse|RedirectResponse
     {
+        $varianteId = (int) $request->validated('variante');
         $carrito = $this->carrito->agregar(
             $request,
-            (int) $request->validated('variante'),
+            $varianteId,
             (int) $request->validated('cantidad'),
         );
 
-        return $this->responder($request, $carrito, 'Producto agregado al carrito.');
+        $mensaje = 'Producto agregado al carrito.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'carrito' => $carrito,
+                'mensaje' => $mensaje,
+            ]);
+        }
+
+        $lineaAgregada = collect($carrito['items'])
+            ->firstWhere('id', $varianteId);
+        $productoId = $lineaAgregada['producto_id'] ?? null;
+
+        if (! $productoId) {
+            return redirect()
+                ->route('tienda.catalogo.index')
+                ->with('estado', $mensaje);
+        }
+
+        return redirect()
+            ->route('tienda.catalogo.show', [
+                'producto' => $productoId,
+                'variante' => $varianteId,
+            ])
+            ->with('estado', $mensaje);
     }
 
     public function update(ActualizarCarritoRequest $request, int $variante): JsonResponse|RedirectResponse

@@ -8,9 +8,18 @@
         data-detalle-producto
         data-producto="{{ $producto->id }}"
         data-producto-nombre="{{ $producto->nombre }}"
+        data-variante-seleccionada="{{ $seleccionada->id }}"
         aria-busy="false"
     >
         <p class="sr-only" role="status" aria-live="polite" data-detalle-estado></p>
+        @if (session('estado'))
+            <p
+                class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+                role="status"
+            >
+                {{ session('estado') }}
+            </p>
+        @endif
         @if ($errors->any())
             <div class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
                 <p>No se pudo agregar el producto:</p>
