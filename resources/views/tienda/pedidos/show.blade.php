@@ -87,11 +87,11 @@
                 </div>
                 <div class="divide-y divide-slate-200">
                     @foreach ($pedido->detalles as $detalle)
-                        <article class="flex items-center gap-5 py-4">
+                        <article class="grid grid-cols-[80px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-0 py-4 sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-x-5">
                             <div
                                 class="
-                                    flex h-[92px] w-[96px] shrink-0 items-center justify-center
-                                    rounded-[9px] border border-slate-200 bg-slate-50
+                                    flex size-20 shrink-0 items-center justify-center
+                                    rounded-[9px] border border-slate-200 bg-slate-50 sm:size-[92px]
                                 "
                             >
                                 @if ($detalle->imagen)
@@ -107,9 +107,67 @@
                                     {{ $detalle->cantidad === 1 ? 'unidad' : 'unidades' }}
                                 </p>
                             </div>
-                            <p class="shrink-0 text-base font-bold text-slate-900">
+                            <p class="shrink-0 text-right text-sm font-bold text-slate-900 sm:text-base">
                                 Bs {{ number_format((float) $detalle->precio_unitario * $detalle->cantidad, 2, ',', '.') }}
                             </p>
+                            @foreach ($detalle->cambios as $cambio)
+                                @php
+                                    $diferenciaCambio = max(
+                                        0,
+                                        (float) $cambio->precio_reemplazo - (float) $detalle->precio_unitario,
+                                    );
+                                @endphp
+                                <div class="col-start-2 col-end-4 min-w-0">
+                                    <details class="group mt-2">
+                                        <summary class="flex cursor-pointer list-none flex-wrap items-center gap-2 rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-blue-700 [&::-webkit-details-marker]:hidden">
+                                            <span class="inline-flex min-h-[29px] items-center rounded-full bg-emerald-100 px-3 text-[11px] font-semibold text-emerald-800">
+                                                Cambiado
+                                                <span class="ml-1 transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+                                            </span>
+                                            <span class="text-[11px] font-semibold text-blue-600 group-open:hidden">
+                                                Ver detalle del cambio
+                                            </span>
+                                            <span class="hidden text-[11px] font-semibold text-blue-600 group-open:inline">
+                                                Ocultar detalle
+                                            </span>
+                                        </summary>
+
+                                        <div class="relative mt-2 flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 before:absolute before:bottom-3 before:left-0 before:top-3 before:w-1 before:rounded-r before:bg-blue-600">
+                                            <div class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white sm:size-16">
+                                                @if ($cambio->imagen)
+                                                    <img
+                                                        src="{{ $cambio->imagen }}"
+                                                        alt=""
+                                                        class="size-full object-contain"
+                                                    >
+                                                @else
+                                                    <span class="text-center text-[9px] text-slate-400">
+                                                        Sin imagen
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            <div class="min-w-0 flex-1">
+                                                <p class="text-[10px] font-semibold uppercase tracking-wide text-blue-600">
+                                                    Producto entregado como reemplazo
+                                                </p>
+                                                <p class="mt-1 break-words text-xs font-semibold leading-5 text-slate-900 sm:text-sm">
+                                                    {{ $cambio->producto }} — {{ $cambio->variante }}
+                                                </p>
+                                                <p class="mt-1 text-[10px] text-slate-500 sm:text-[11px]">
+                                                    {{ $cambio->codigo }}
+                                                </p>
+                                                <p class="mt-1 text-[10px] font-medium text-blue-700 sm:text-[11px]">
+                                                    Diferencia abonada:
+                                                    Bs {{ number_format($diferenciaCambio, 2, ',', '.') }}
+                                                </p>
+                                            </div>
+                                            <p class="shrink-0 text-right text-xs font-bold text-slate-900 sm:text-sm">
+                                                Bs {{ number_format((float) $cambio->precio_reemplazo, 2, ',', '.') }}
+                                            </p>
+                                        </div>
+                                    </details>
+                                </div>
+                            @endforeach
                         </article>
                     @endforeach
                 </div>

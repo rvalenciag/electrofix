@@ -1,7 +1,7 @@
 <header
     @class([
         'sticky top-0 z-30 flex min-h-[77px] items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8',
-        'pos-topbar' => request()->routeIs('vendedor.pos.*'),
+        'pos-topbar' => request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'),
     ])
 >
     @hasSection('panel_heading')
@@ -11,7 +11,7 @@
     @else
         <p class="text-sm font-medium text-slate-500">Panel interno / ElectroFix</p>
     @endif
-    @if (request()->routeIs('vendedor.pos.*'))
+    @if (request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'))
         <label class="pos-global-search">
             <span class="sr-only">Buscar en el sistema</span>
             <input type="search" placeholder="Buscar en el sistema..." disabled>

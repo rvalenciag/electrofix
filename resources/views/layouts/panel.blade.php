@@ -8,17 +8,22 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="min-h-screen bg-slate-100 font-sans text-slate-900">
-        <div class="min-h-screen lg:flex">
+        <div
+            @class([
+                'min-h-screen lg:flex',
+                'resumen-diario-layout' => request()->routeIs('vendedor.resumen-diario.*'),
+            ])
+        >
             <aside
                 @class([
                     'bg-slate-900 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[258px] lg:shrink-0 lg:flex-col lg:overflow-y-auto',
-                    'pos-sidebar' => request()->routeIs('vendedor.pos.*'),
+                    'pos-sidebar' => request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'),
                 ])
             >
                 <div
                     @class([
                         'flex items-center gap-3 px-5 py-5',
-                        'pos-logo-row' => request()->routeIs('vendedor.pos.*'),
+                        'pos-logo-row' => request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'),
                     ])
                 >
                     <span class="flex size-10 items-center justify-center rounded-[11px] bg-blue-600 text-[23px] font-bold">E</span>
@@ -27,7 +32,10 @@
 
                 <nav
                     aria-label="Navegación del panel"
-                    @class(['px-3 pb-4 lg:pt-3', 'pos-navigation' => request()->routeIs('vendedor.pos.*')])
+                    @class([
+                        'px-3 pb-4 lg:pt-3',
+                        'pos-navigation' => request()->routeIs('vendedor.pos.*', 'vendedor.resumen-diario.*'),
+                    ])
                 >
                     <p class="px-3 text-[11px] font-bold text-slate-400">GESTIÓN COMERCIAL</p>
                     <x-layout.panel-link
@@ -63,20 +71,18 @@
                     >
                         Inventario
                     </x-layout.panel-link>
-                    <span
-                        class="mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold text-slate-400"
-                        aria-disabled="true"
-                        title="No disponible"
+                    <x-layout.panel-link
+                        :href="route('vendedor.cambios.index')"
+                        :active="request()->routeIs('vendedor.cambios.*')"
                     >
-                        Cambios <span class="sr-only">— No disponible</span>
-                    </span>
-                    <span
-                        class="mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold text-slate-400"
-                        aria-disabled="true"
-                        title="No disponible"
+                        Cambios
+                    </x-layout.panel-link>
+                    <x-layout.panel-link
+                        :href="route('vendedor.resumen-diario.index')"
+                        :active="request()->routeIs('vendedor.resumen-diario.*')"
                     >
-                        Resumen diario <span class="sr-only">— No disponible</span>
-                    </span>
+                        Resumen diario
+                    </x-layout.panel-link>
                 </nav>
 
                 @if (auth()->user()->rol === 'ADMINISTRADOR')
@@ -153,6 +159,7 @@
                     'py-7' => ! request()->routeIs('vendedor.pedidos.show'),
                     'py-2' => request()->routeIs('vendedor.pedidos.show'),
                     'pos-main' => request()->routeIs('vendedor.pos.*'),
+                    'resumen-diario-main' => request()->routeIs('vendedor.resumen-diario.*'),
                 ])>
                     @yield('content')
                 </main>

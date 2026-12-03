@@ -13,10 +13,12 @@ use App\Http\Controllers\Tienda\CarritoController;
 use App\Http\Controllers\Tienda\CatalogoController as TiendaCatalogoController;
 use App\Http\Controllers\Tienda\CheckoutController;
 use App\Http\Controllers\Tienda\MisPedidosController;
+use App\Http\Controllers\Vendedor\CambiosController;
 use App\Http\Controllers\Vendedor\CatalogoController;
 use App\Http\Controllers\Vendedor\InventarioController;
 use App\Http\Controllers\Vendedor\PedidosController;
 use App\Http\Controllers\Vendedor\PosController;
+use App\Http\Controllers\Vendedor\ResumenDiarioController;
 use App\Http\Controllers\Vendedor\VarianteProductoController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -198,6 +200,13 @@ Route::prefix('vendedor')
     ->name('vendedor.')
     ->middleware(['auth', 'cuenta.activa', 'rol:VENDEDOR'])
     ->group(function (): void {
+        Route::get('/cambios', [CambiosController::class, 'index'])
+            ->name('cambios.index');
+        Route::get('/cambios/reemplazos', [CambiosController::class, 'buscarReemplazos'])
+            ->name('cambios.reemplazos');
+        Route::post('/cambios', [CambiosController::class, 'store'])
+            ->name('cambios.store')
+            ->block(30, 10);
         Route::get('/pedidos', [PedidosController::class, 'index'])
             ->name('pedidos.index');
         Route::get('/pedidos/{compra}', [PedidosController::class, 'show'])
@@ -222,6 +231,9 @@ Route::prefix('vendedor')
             ->name('pos.cancelar');
         Route::post('/pos/nueva', [PosController::class, 'nuevaVenta'])
             ->name('pos.nueva');
+
+        Route::get('/resumen-diario', [ResumenDiarioController::class, 'index'])
+            ->name('resumen-diario.index');
 
         Route::get('/catalogo', [CatalogoController::class, 'index'])
             ->name('catalogo.index');

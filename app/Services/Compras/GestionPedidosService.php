@@ -130,6 +130,49 @@ class GestionPedidosService
 
                 return $detalle;
             });
+        $cambiosPorDetalle = DB::table('cambio_producto as cambio')
+            ->join(
+                'variante_producto as variante_reemplazo',
+                'variante_reemplazo.id',
+                '=',
+                'cambio.id_variante_reemplazo',
+            )
+            ->join(
+                'producto as producto_reemplazo',
+                'producto_reemplazo.id',
+                '=',
+                'variante_reemplazo.id_producto',
+            )
+            ->leftJoin('imagen_variante as imagen_reemplazo', function ($join): void {
+                $join->on(
+                    'imagen_reemplazo.id_variante_producto',
+                    '=',
+                    'variante_reemplazo.id',
+                )
+                    ->where('imagen_reemplazo.orden', '=', 1);
+            })
+            ->where('cambio.id_compra', $compraId)
+            ->orderBy('cambio.id')
+            ->get([
+                'cambio.id',
+                'cambio.id_detalle_compra',
+                'cambio.precio_reemplazo',
+                'producto_reemplazo.nombre as producto',
+                'variante_reemplazo.nombre as variante',
+                'variante_reemplazo.codigo',
+                'imagen_reemplazo.ruta_url as imagen',
+            ])
+            ->map(function ($cambio): object {
+                $cambio->imagen = ImagenProducto::url($cambio->imagen);
+
+                return $cambio;
+            })
+            ->groupBy('id_detalle_compra');
+
+        $detalles->each(function ($detalle) use ($cambiosPorDetalle): void {
+            $detalle->cambios = $cambiosPorDetalle->get($detalle->id_detalle, collect());
+        });
+
         $pagos = DB::table('pago')->where('id_compra', $compraId)->orderBy('fecha_hora')->get();
         $pagado = $this->centavos((string) $pagos->where('estado', 'CONFIRMADO')->sum('monto'));
 
