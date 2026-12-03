@@ -37,13 +37,12 @@
                     >
                         Punto de venta
                     </x-layout.panel-link>
-                    <span
-                        class="mt-2 flex min-h-10 items-center rounded-[9px] px-4 text-sm font-semibold text-slate-400"
-                        aria-disabled="true"
-                        title="No disponible"
+                    <x-layout.panel-link
+                        :href="route('vendedor.pedidos.index')"
+                        :active="request()->routeIs('vendedor.pedidos.*')"
                     >
-                        Pedidos web <span class="sr-only">— No disponible</span>
-                    </span>
+                        Pedidos web
+                    </x-layout.panel-link>
                     <x-layout.panel-link
                         :href="route('vendedor.catalogo.index')"
                         :active="request()->routeIs('vendedor.catalogo.*', 'vendedor.variantes.*')"
@@ -150,7 +149,9 @@
                 <x-layout.panel-header />
 
                 <main @class([
-                    'px-4 py-7 sm:px-7 xl:px-9',
+                    'px-4 sm:px-7 xl:px-9',
+                    'py-7' => ! request()->routeIs('vendedor.pedidos.show'),
+                    'py-2' => request()->routeIs('vendedor.pedidos.show'),
                     'pos-main' => request()->routeIs('vendedor.pos.*'),
                 ])>
                     @yield('content')

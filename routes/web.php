@@ -15,6 +15,7 @@ use App\Http\Controllers\Tienda\CheckoutController;
 use App\Http\Controllers\Tienda\MisPedidosController;
 use App\Http\Controllers\Vendedor\CatalogoController;
 use App\Http\Controllers\Vendedor\InventarioController;
+use App\Http\Controllers\Vendedor\PedidosController;
 use App\Http\Controllers\Vendedor\PosController;
 use App\Http\Controllers\Vendedor\VarianteProductoController;
 use Illuminate\Http\Request;
@@ -197,6 +198,15 @@ Route::prefix('vendedor')
     ->name('vendedor.')
     ->middleware(['auth', 'cuenta.activa', 'rol:VENDEDOR'])
     ->group(function (): void {
+        Route::get('/pedidos', [PedidosController::class, 'index'])
+            ->name('pedidos.index');
+        Route::get('/pedidos/{compra}', [PedidosController::class, 'show'])
+            ->whereNumber('compra')
+            ->name('pedidos.show');
+        Route::post('/pedidos/{compra}/operacion', [PedidosController::class, 'operar'])
+            ->whereNumber('compra')
+            ->name('pedidos.operar')
+            ->block(30, 10);
         Route::get('/pos', [PosController::class, 'index'])
             ->name('pos.index');
         Route::get('/pos/productos', [PosController::class, 'productos'])

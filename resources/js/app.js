@@ -491,6 +491,138 @@ document.querySelectorAll('[data-pedidos-listado]').forEach((listado) => {
     });
 });
 
+document.querySelectorAll('[data-gestion-pedidos-listado]').forEach((listado) => {
+    let temporizador = null;
+    let secuencia = 0;
+
+    const formulario = () => listado.querySelector('[data-gestion-pedidos-form]');
+    const construirUrl = () => {
+        const form = formulario();
+        if (!(form instanceof HTMLFormElement)) return null;
+
+        const url = new URL(form.action, window.location.origin);
+        new FormData(form).forEach((valor, clave) => {
+            const texto = String(valor).trim();
+            if (texto !== '') url.searchParams.set(clave, texto);
+        });
+        return url;
+    };
+    const actualizar = async (url, historial = true) => {
+        const version = ++secuencia;
+        listado.setAttribute('aria-busy', 'true');
+        const estado = listado.querySelector('[data-gestion-pedidos-status]');
+        if (estado instanceof HTMLElement) estado.textContent = 'Actualizando pedidos…';
+
+        try {
+            const respuesta = await fetch(url, {
+                credentials: 'same-origin',
+                headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!respuesta.ok) throw new Error('No se pudo actualizar el listado.');
+
+            const documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+            const nuevo = documento.querySelector('[data-gestion-pedidos-listado]');
+            if (!(nuevo instanceof HTMLElement) || version !== secuencia) return;
+            const activo = document.activeElement;
+            const idActivo = activo instanceof HTMLElement && listado.contains(activo) ? activo.id : '';
+            listado.innerHTML = nuevo.innerHTML;
+            const nuevoBoton = listado.querySelector('[data-gestion-pedidos-submit]');
+            if (nuevoBoton instanceof HTMLElement) nuevoBoton.hidden = true;
+            if (historial) window.history.pushState({}, '', url);
+            if (idActivo) document.getElementById(idActivo)?.focus();
+            const nuevoEstado = listado.querySelector('[data-gestion-pedidos-status]');
+            if (nuevoEstado instanceof HTMLElement) nuevoEstado.textContent = 'Pedidos actualizados.';
+        } catch {
+            if (version === secuencia && estado instanceof HTMLElement) {
+                estado.classList.remove('sr-only');
+                estado.classList.add('mt-3', 'text-sm', 'text-red-700');
+                estado.textContent = 'No se pudieron actualizar los pedidos. Inténtalo de nuevo.';
+                const boton = listado.querySelector('[data-gestion-pedidos-submit]');
+                if (boton instanceof HTMLElement) boton.hidden = false;
+            }
+        } finally {
+            if (version === secuencia) listado.removeAttribute('aria-busy');
+        }
+    };
+
+    const aplicarFiltros = () => {
+        window.clearTimeout(temporizador);
+        const url = construirUrl();
+        if (url) actualizar(url);
+    };
+
+    const form = formulario();
+    if (!(form instanceof HTMLFormElement)) return;
+    const boton = listado.querySelector('[data-gestion-pedidos-submit]');
+    if (boton instanceof HTMLElement) boton.hidden = true;
+
+    listado.addEventListener('input', (evento) => {
+        if (!(evento.target instanceof HTMLInputElement) || evento.target.name !== 'buscar') return;
+        window.clearTimeout(temporizador);
+        secuencia += 1;
+        temporizador = window.setTimeout(aplicarFiltros, 500);
+    });
+    listado.addEventListener('change', (evento) => {
+        if (!(evento.target instanceof HTMLSelectElement)) return;
+        aplicarFiltros();
+    });
+    listado.addEventListener('submit', (evento) => {
+        evento.preventDefault();
+        aplicarFiltros();
+    });
+    listado.addEventListener('click', (evento) => {
+        if (!(evento.target instanceof Element)) return;
+        const filtro = evento.target.closest('[data-gestion-pedidos-filtro]');
+        if (filtro instanceof HTMLAnchorElement && evento.button === 0
+            && !evento.metaKey && !evento.ctrlKey && !evento.shiftKey && !evento.altKey) {
+            const formActual = formulario();
+            const control = formActual instanceof HTMLFormElement ? formActual.elements.namedItem('filtro') : null;
+            if (control instanceof HTMLInputElement) {
+                evento.preventDefault();
+                control.value = filtro.dataset.gestionPedidosFiltro;
+                aplicarFiltros();
+            }
+            return;
+        }
+        const enlace = evento.target.closest('[data-gestion-pedidos-paginacion] a');
+        if (!(enlace instanceof HTMLAnchorElement) || evento.button !== 0
+            || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+        const url = new URL(enlace.href, window.location.origin);
+        if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
+        evento.preventDefault();
+        actualizar(url);
+    });
+    window.addEventListener('popstate', () => {
+        const url = new URL(window.location.href);
+        const formActual = formulario();
+        if (!(formActual instanceof HTMLFormElement)) return;
+        ['buscar', 'estado', 'modalidad', 'orden', 'filtro'].forEach((nombre) => {
+            const control = formActual.elements.namedItem(nombre);
+            if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
+                control.value = url.searchParams.get(nombre) ?? '';
+            }
+        });
+        actualizar(url, false);
+    });
+});
+
+document.addEventListener('click', (evento) => {
+    if (!(evento.target instanceof Element)) return;
+
+    const abrir = evento.target.closest('[data-abrir-dialogo]');
+    if (abrir instanceof HTMLElement) {
+        const dialogo = document.getElementById(abrir.dataset.abrirDialogo ?? '');
+        if (dialogo instanceof HTMLDialogElement) dialogo.showModal();
+        return;
+    }
+
+    const cerrar = evento.target.closest('[data-cerrar-dialogo]');
+    if (cerrar instanceof HTMLElement) {
+        const dialogo = cerrar.closest('dialog');
+        if (dialogo instanceof HTMLDialogElement) dialogo.close();
+    }
+});
+
 document.querySelectorAll('[data-detalle-producto]').forEach((detalle) => {
     let secuenciaDetalle = 0;
 
