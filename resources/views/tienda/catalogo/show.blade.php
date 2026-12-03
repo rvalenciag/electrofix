@@ -3,6 +3,45 @@
 @section('title', $producto->nombre)
 
 @section('content')
+    @php
+        $estilosSeccionVariante = [
+            'azul' => [
+                'contenedor' => 'bg-blue-50',
+                'titulo' => 'text-blue-900',
+                'texto' => 'text-slate-700',
+            ],
+            'ambar' => [
+                'contenedor' => 'bg-amber-100',
+                'titulo' => 'text-amber-950',
+                'texto' => 'text-slate-700',
+            ],
+            'celeste' => [
+                'contenedor' => 'bg-sky-50',
+                'titulo' => 'text-sky-900',
+                'texto' => 'text-slate-700',
+            ],
+            'rojo' => [
+                'contenedor' => 'bg-red-50',
+                'titulo' => 'text-red-900',
+                'texto' => 'text-slate-700',
+            ],
+            'verde' => [
+                'contenedor' => 'bg-emerald-50',
+                'titulo' => 'text-emerald-900',
+                'texto' => 'text-slate-700',
+            ],
+            'violeta' => [
+                'contenedor' => 'bg-violet-50',
+                'titulo' => 'text-violet-900',
+                'texto' => 'text-slate-700',
+            ],
+            'neutro' => [
+                'contenedor' => 'bg-slate-50',
+                'titulo' => 'text-slate-800',
+                'texto' => 'text-slate-700',
+            ],
+        ];
+    @endphp
     <div
         class="mx-auto max-w-[1440px] px-5 pb-8 pt-6 lg:px-[4.7rem]"
         data-detalle-producto
@@ -109,8 +148,8 @@
                             Compatible con {{ $producto->modelo }}
                         </p>
                     @endif
-                    @if ($seleccionada->descripcion)
-                        <p class="mt-3 text-sm text-slate-600">{{ $seleccionada->descripcion }}</p>
+                    @if ($producto->descripcion)
+                        <p class="mt-3 text-sm text-slate-600">{{ $producto->descripcion }}</p>
                     @endif
 
                     @if ($variantes->count() > 1)
@@ -353,38 +392,46 @@
                         >
                         Descripción del producto
                     </h2>
-                    <p class="mt-3 text-sm text-slate-600">
-                        {{ $producto->descripcion ?: 'No hay una descripción registrada para este producto.' }}
-                    </p>
-                    <div class="mt-5 rounded-xl bg-blue-50 p-4">
-                        <h3 class="flex items-center gap-2 text-sm font-semibold">
-                            <img
-                                src="{{ asset('images/iconos/contenido.svg') }}"
-                                alt=""
-                                width="23"
-                                height="23"
-                            >
-                            Variante seleccionada
-                        </h3>
-                        <p class="mt-2 text-xs text-slate-600">{{ $seleccionada->nombre }}</p>
-                        @if ($seleccionada->descripcion)
-                            <p class="mt-2 text-xs text-slate-600">{{ $seleccionada->descripcion }}</p>
-                        @endif
-                    </div>
-                    <div class="mt-3 rounded-xl bg-amber-100 p-4">
-                        <h3 class="flex items-center gap-2 text-sm font-semibold">
-                            <img
-                                src="{{ asset('images/iconos/indicaciones.svg') }}"
-                                alt=""
-                                width="23"
-                                height="23"
-                            >
-                            Indicaciones
-                        </h3>
-                        <p class="mt-2 text-xs text-slate-700">
-                            Verifica el modelo y la variante antes de realizar una compra.
+                    @if ($descripcionVariante['descripcion'] !== '')
+                        <p class="mt-3 whitespace-pre-line text-sm text-slate-600">
+                            {{ $descripcionVariante['descripcion'] }}
                         </p>
-                    </div>
+                    @endif
+
+                    @forelse ($descripcionVariante['secciones'] as $seccion)
+                        @php
+                            $estiloSeccion = $estilosSeccionVariante[$seccion['estilo']]
+                                ?? $estilosSeccionVariante['neutro'];
+                        @endphp
+                        <section
+                            class="{{ $loop->first && $descripcionVariante['descripcion'] === ''
+                                ? 'mt-5'
+                                : 'mt-3' }} rounded-xl p-4 {{ $estiloSeccion['contenedor'] }}"
+                            aria-label="{{ $seccion['titulo'] }}"
+                        >
+                            <h3 class="text-sm font-semibold {{ $estiloSeccion['titulo'] }}">
+                                {{ $seccion['titulo'] }}
+                            </h3>
+                            @foreach ($seccion['parrafos'] as $parrafo)
+                                <p class="mt-2 text-xs {{ $estiloSeccion['texto'] }}">
+                                    {{ $parrafo }}
+                                </p>
+                            @endforeach
+                            @if ($seccion['elementos'] !== [])
+                                <ul class="mt-2 list-inside list-disc space-y-1 text-xs {{ $estiloSeccion['texto'] }}">
+                                    @foreach ($seccion['elementos'] as $elemento)
+                                        <li>{{ $elemento }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </section>
+                    @empty
+                        @if ($descripcionVariante['descripcion'] === '')
+                            <p class="mt-3 text-sm text-slate-600">
+                                No hay una descripción registrada para esta variante.
+                            </p>
+                        @endif
+                    @endforelse
                 </section>
             </div>
         </form>

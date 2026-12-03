@@ -4,13 +4,17 @@ namespace App\Services\Catalogo;
 
 use App\Models\Producto;
 use App\Services\Inventario\InventarioService;
+use App\Support\Catalogo\DescripcionVarianteParser;
 use App\Support\ImagenProducto;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class CatalogoPublicoService
 {
-    public function __construct(private readonly InventarioService $inventario) {}
+    public function __construct(
+        private readonly InventarioService $inventario,
+        private readonly DescripcionVarianteParser $descripcionVarianteParser,
+    ) {}
 
     public function listado(array $filtros): array
     {
@@ -107,7 +111,14 @@ class CatalogoPublicoService
                 'compatibilidad.observacion',
             ]);
 
-        return compact('producto', 'variantes', 'seleccionada', 'especificaciones', 'compatibilidades');
+        return [
+            'producto' => $producto,
+            'variantes' => $variantes,
+            'seleccionada' => $seleccionada,
+            'especificaciones' => $especificaciones,
+            'compatibilidades' => $compatibilidades,
+            'descripcionVariante' => $this->descripcionVarianteParser->parse($seleccionada->descripcion),
+        ];
     }
 
     public function recomendaciones(array $productosExcluidos): array

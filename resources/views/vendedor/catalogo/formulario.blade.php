@@ -419,9 +419,17 @@
                             <textarea
                                 id="variante-descripcion"
                                 name="descripcion"
-                                rows="3"
+                                rows="8"
                                 class="w-full rounded-lg border border-slate-300 px-3 py-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                             >{{ old('descripcion', $variante?->descripcion) }}</textarea>
+                            <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
+                                Escribe primero una descripción breve. Para agregar secciones, inicia una línea con
+                                <code class="rounded bg-slate-100 px-1 py-0.5 font-semibold text-slate-700">##</code>
+                                y el título, por ejemplo
+                                <code class="rounded bg-slate-100 px-1 py-0.5 font-semibold text-slate-700">## Contenido incluido</code>.
+                                Debajo, usa líneas que comiencen con guion para crear una lista.
+                                Puedes usar Indicaciones, Instalación, Precauciones, Garantía y Compatibilidad.
+                            </p>
                         </div>
                     </section>
 
