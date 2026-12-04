@@ -41,4 +41,14 @@ return [
         'fail_generation' => env('PAYMENT_SIMULATOR_FAIL_GENERATION', false),
     ],
 
+    'payment_qr_provider' => env('PAYMENT_QR_PROVIDER', 'pagosya_sandbox'),
+
+    'pagosya_sandbox' => [
+        'api_key' => env('PAGOSYA_SANDBOX_API_KEY'),
+        'base_url' => env(
+            'PAGOSYA_BASE_URL',
+            'https://nbjwpakpimrqfocsxkda.supabase.co/functions/v1',
+        ),
+    ],
+
 ];

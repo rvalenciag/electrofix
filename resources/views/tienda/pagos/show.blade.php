@@ -1,14 +1,18 @@
 @extends('layouts.tienda')
 
-@section('title', 'Estado del pedido')
+@section('title', isset($tipoPago) && $tipoPago === 'saldo' ? 'Liquidar saldo de reserva' : 'Estado del pedido')
 
 @section('content')
     @php
+        $tipoPago = $tipoPago ?? 'inicial';
+        $pagoSaldo = $tipoPago === 'saldo';
         $compra = $pedido->compra;
         $pago = $pedido->pago;
-        $pendiente = $compra->estado === 'PENDIENTE_PAGO' && $pago?->estado === 'PENDIENTE';
+        $pendiente = $pagoSaldo
+            ? $pago?->estado === 'PENDIENTE'
+            : $compra->estado === 'PENDIENTE_PAGO' && $pago?->estado === 'PENDIENTE';
         $reserva = (float) $compra->anticipo > 0;
-        $expirado = $pedido->qr_expirado;
+        $expirado = $pedido->qr_expirado && ! $pendiente;
         $vencimiento = $pendiente
             ? \Illuminate\Support\Carbon::parse($pago->fecha_vencimiento_qr)
             : null;
@@ -47,7 +51,7 @@
     @endphp
     <section
         class="mx-auto -mb-10 max-w-[1440px] px-5 pb-[30px] pt-6 sm:px-8 lg:px-[76px]"
-        @if ($pendiente)
+        @if ($pendiente && ! $pagoSaldo)
             data-pago-pendiente
             data-reserva="{{ $reserva ? 'true' : 'false' }}"
             data-estado-url="{{ route('tienda.carrito.pagos.estado', $compra->id) }}"
@@ -66,19 +70,27 @@
             </p>
         @endif
         <nav class="text-xs leading-5 text-slate-500" aria-label="Ruta de navegación">
-            Inicio&nbsp; / &nbsp;Carrito&nbsp; / &nbsp;Finalizar compra&nbsp; / &nbsp;Pago
+            @if ($pagoSaldo)
+                Inicio&nbsp; / &nbsp;Mi cuenta&nbsp; / &nbsp;
+                <a href="{{ route('tienda.pedidos.show', $compra->id) }}" class="hover:text-blue-700">Pedido</a>
+                &nbsp; / &nbsp;Liquidar saldo
+            @else
+                Inicio&nbsp; / &nbsp;Carrito&nbsp; / &nbsp;Finalizar compra&nbsp; / &nbsp;Pago
+            @endif
         </nav>
         <header class="mt-3">
             <h1 class="text-[30px] font-bold leading-9 text-slate-900">
-                {{ $expirado ? 'No pudimos confirmar tu pago' : ($compra->estado === 'PENDIENTE' ? 'Pedido confirmado' : 'Pago mediante QR') }}
+                {{ $pagoSaldo ? 'Liquidar saldo mediante QR' : ($expirado ? 'No pudimos confirmar tu pago' : ($compra->estado === 'PENDIENTE' ? 'Pedido confirmado' : 'Pago mediante QR')) }}
             </h1>
             <p class="mt-1 text-sm leading-5 text-slate-500" data-pago-subtitulo>
-                @if ($expirado)
+                @if ($pagoSaldo)
+                    Paga el saldo pendiente de tu reserva vigente. Este QR es de prueba y no realiza un cobro real.
+                @elseif ($expirado)
                     El plazo para pagar terminó sin confirmación.
                 @elseif ($esperaAdicional)
-                    El QR venció. El banco puede confirmar el pago durante 2 minutos más.
+                    El QR venció. Se conserva una espera adicional de 2 minutos; la confirmación es simulada.
                 @elseif ($pendiente)
-                    {{ $reserva ? 'Escanea el QR para pagar el anticipo de tu reserva.' : 'Escanea el código desde tu aplicación bancaria y confirma el pago.' }}
+                    {{ $reserva ? 'Este QR de prueba corresponde al anticipo de tu reserva.' : 'Este QR de prueba corresponde al pago de tu compra.' }}
                 @else
                     Consulta el estado de tu pedido.
                 @endif
@@ -98,7 +110,7 @@
                         height="24"
                     >
                     <span data-pago-titulo>
-                        {{ $expirado ? 'Pago expirado' : ($esperaAdicional ? 'Esperando confirmación del pago' : ($pendiente ? 'Escanea este código' : 'Estado del pedido')) }}
+                        {{ $expirado ? 'Pago expirado' : ($esperaAdicional ? 'Esperando confirmación del pago' : ($pendiente ? 'Código QR de prueba' : 'Estado del pedido')) }}
                     </span>
                 </h2>
 
@@ -107,27 +119,41 @@
                         class="mx-auto mt-7 flex size-[350px] max-w-full items-center justify-center rounded-[15px] border border-slate-200 bg-white p-6"
                         data-pago-qr
                     >
-                        <svg
-                            viewBox="0 0 45 45"
-                            width="300"
-                            height="300"
-                            role="img"
-                            aria-label="Código QR genérico de simulación; no permite realizar pagos"
-                            class="max-w-full"
-                            shape-rendering="crispEdges"
-                        >
-                            <rect width="45" height="45" fill="white"></rect>
-                            @foreach ($qrSimulacion as $fila => $contenido)
-                                @for ($columna = 0; $columna < strlen($contenido); $columna++)
-                                    @if ($contenido[$columna] === '#')
-                                        <rect x="{{ $columna + 4 }}" y="{{ $fila + 2 }}" width="1" height="1" fill="#0f172a"></rect>
-                                    @endif
-                                @endfor
-                            @endforeach
-                        </svg>
+                        @if ($pago->qr_data_url)
+                            <img
+                                src="{{ $pago->qr_data_url }}"
+                                alt="Código QR de prueba; la confirmación del pago es simulada"
+                                class="max-h-full max-w-full object-contain"
+                            >
+                        @else
+                            <svg
+                                viewBox="0 0 45 45"
+                                width="300"
+                                height="300"
+                                role="img"
+                                aria-label="Código QR genérico de simulación; no permite realizar pagos"
+                                class="max-w-full"
+                                shape-rendering="crispEdges"
+                            >
+                                <rect width="45" height="45" fill="white"></rect>
+                                @foreach ($qrSimulacion as $fila => $contenido)
+                                    @for ($columna = 0; $columna < strlen($contenido); $columna++)
+                                        @if ($contenido[$columna] === '#')
+                                            <rect
+                                                x="{{ $columna + 4 }}"
+                                                y="{{ $fila + 2 }}"
+                                                width="1"
+                                                height="1"
+                                                fill="#0f172a"
+                                            ></rect>
+                                        @endif
+                                    @endfor
+                                @endforeach
+                            </svg>
+                        @endif
                     </div>
                     <p class="mt-3 text-center text-xs text-slate-500" data-pago-qr-caption>
-                        QR de simulación: no se realiza ningún cobro real.
+                        QR de prueba: no se realiza ningún cobro real. Confirma la demostración con el botón.
                     </p>
                     <div
                         class="mx-auto mt-7 flex h-[350px] max-w-full w-[350px] flex-col items-center justify-center rounded-[15px] border border-slate-200 bg-amber-50 text-center"
@@ -206,7 +232,7 @@
                                     sm:grid-cols-[minmax(0,1fr)_54px_86px] sm:text-xs"
                             >
                                 <span class="min-w-0 break-words font-medium text-slate-900">
-                                    {{ $detalle->producto }} — {{ $detalle->nombre }}
+                                    {{ $detalle->producto }} — {{ $detalle->nombre ?? $detalle->variante }}
                                 </span>
                                 <span class="text-center text-slate-500">x{{ $detalle->cantidad }}</span>
                                 <span class="text-right font-semibold text-slate-900">
@@ -232,6 +258,14 @@
                             </dd>
                         </div>
                     @endif
+                    @if ($pagoSaldo)
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-slate-500">Saldo pendiente de esta reserva</dt>
+                            <dd class="text-right font-semibold text-slate-900">
+                                Bs {{ number_format((float) $pedido->saldo, 2, ',', '.') }}
+                            </dd>
+                        </div>
+                    @endif
                 </dl>
 
                 <div class="mt-3 border-t border-slate-300"></div>
@@ -244,7 +278,7 @@
                     </p>
                 </div>
 
-                @if ($pendiente)
+                @if ($pendiente && ! $pagoSaldo)
                     <div
                         class="mt-6 rounded-[12px] bg-blue-50 px-4 py-4 text-center"
                         data-pago-estado
@@ -257,23 +291,46 @@
                                 height="23"
                             >
                             <span data-pago-mensaje>
-                                Pago pendiente · {{ $esperaAdicional ? '02:00 para confirmar' : '05:00 para pagar' }}
+                                Pago pendiente · {{ $esperaAdicional ? '02:00 de espera adicional' : 'QR válido hasta '.$vencimiento->format('H:i') }}
                             </span>
                         </p>
                         <p class="mt-2 text-xs text-slate-500" data-pago-ayuda>
                             {{ $esperaAdicional ? 'No generes otro pago; se verificará la transacción.' : 'La confirmación del pago se mostrará automáticamente.' }}
                         </p>
                     </div>
+                @elseif ($pendiente && $pagoSaldo)
+                    <div class="mt-6 rounded-[12px] bg-blue-50 px-4 py-4 text-center">
+                        <p class="text-sm font-semibold text-blue-600" role="status">
+                            QR de saldo pendiente · válido hasta {{ $vencimiento->format('H:i') }}
+                        </p>
+                        <p class="mt-2 text-xs text-slate-600">
+                            Si vence este QR, tu reserva seguirá vigente hasta su propio vencimiento.
+                            No se realiza ningún cobro real.
+                        </p>
+                    </div>
                 @elseif ($expirado)
                     <div class="mt-6 rounded-[12px] bg-red-50 px-4 py-5 text-center">
-                        <p class="text-sm font-semibold text-red-600">Pago expirado · pedido cancelado</p>
-                        <p class="mt-2 text-xs text-slate-500">Si ya pagaste, comunícate con la tienda.</p>
+                        <p class="text-sm font-semibold text-red-600">
+                            {{ $pagoSaldo ? 'Intento de pago del saldo expirado' : 'Pago expirado · pedido cancelado' }}
+                        </p>
+                        <p class="mt-2 text-xs text-slate-500">
+                            @if ($pagoSaldo)
+                                El vencimiento de este QR no cancela por sí solo la reserva. Vuelve al pedido para consultar las opciones disponibles.
+                            @else
+                                Si ya pagaste, comunícate con la tienda.
+                            @endif
+                        </p>
                     </div>
                 @endif
 
                 @if ($pendiente)
                     <div class="mt-4 flex flex-wrap justify-end gap-3" data-pago-acciones>
-                        <form method="POST" action="{{ route('tienda.carrito.pagos.confirmar', $compra->id) }}">
+                        <form
+                            method="POST"
+                            action="{{ $pagoSaldo
+                                ? route('tienda.pedidos.pago-saldo.confirmar', $compra->id)
+                                : route('tienda.carrito.pagos.confirmar', $compra->id) }}"
+                        >
                             @csrf
                             <button
                                 type="submit"
@@ -282,15 +339,17 @@
                                 Confirmar simulación
                             </button>
                         </form>
-                        <form method="POST" action="{{ route('tienda.carrito.pagos.cancelar', $compra->id) }}">
-                            @csrf
-                            <button
-                                type="submit"
-                                class="min-h-10 rounded-lg border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
-                            >
-                                Cancelar pedido
-                            </button>
-                        </form>
+                        @if (! $pagoSaldo)
+                            <form method="POST" action="{{ route('tienda.carrito.pagos.cancelar', $compra->id) }}">
+                                @csrf
+                                <button
+                                    type="submit"
+                                    class="min-h-10 rounded-lg border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
+                                >
+                                    Cancelar pedido
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 @endif
             </section>
@@ -303,22 +362,39 @@
             >
                 <h2 class="text-[17px] font-bold text-slate-900">¿Cómo realizar el pago?</h2>
                 <ol class="mt-2 grid grid-cols-1 gap-3 text-xs text-slate-900 sm:grid-cols-3">
-                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">1. Abre la aplicación de tu banco.</li>
-                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">2. Escanea el QR y confirma el importe.</li>
-                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">3. Regresa a esta pantalla para ver el resultado.</li>
+                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">1. Este QR pertenece al entorno de pruebas y no es pagable.</li>
+                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">2. Usa «Confirmar simulación» para completar la demostración.</li>
+                    <li class="rounded-[10px] bg-slate-50 px-3 py-2">3. La confirmación no representa dinero recibido.</li>
                 </ol>
             </section>
         @endif
 
         @if ($pendiente)
             <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                <a href="{{ route('tienda.carrito.pagos.show', $compra->id) }}" class="font-semibold text-blue-700 underline">
+                <a
+                    href="{{ $pagoSaldo
+                        ? route('tienda.pedidos.pago-saldo.show', $compra->id)
+                        : route('tienda.carrito.pagos.show', $compra->id) }}"
+                    class="font-semibold text-blue-700 underline"
+                >
                     Actualizar estado
                 </a>
-                <a href="{{ route('tienda.catalogo.index') }}" class="font-semibold text-blue-700 underline">
-                    Volver al catálogo
+                <a
+                    href="{{ $pagoSaldo
+                        ? route('tienda.pedidos.show', $compra->id)
+                        : route('tienda.catalogo.index') }}"
+                    class="font-semibold text-blue-700 underline"
+                >
+                    {{ $pagoSaldo ? 'Volver al pedido' : 'Volver al catálogo' }}
                 </a>
             </div>
+        @elseif ($pagoSaldo)
+            <a
+                href="{{ route('tienda.pedidos.show', $compra->id) }}"
+                class="mt-3 inline-block text-sm font-semibold text-blue-700 underline"
+            >
+                Volver al pedido
+            </a>
         @elseif ($expirado)
             <a href="{{ route('tienda.catalogo.index') }}" class="mt-4 inline-block text-sm font-semibold text-blue-700 underline">
                 Volver al catálogo

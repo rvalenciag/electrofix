@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\Pagos\ProveedorPagoQr;
+use App\Services\Pagos\ProveedorQrApi;
 use App\Services\Pagos\SimuladorPagoQr;
 use Illuminate\Support\ServiceProvider;
 
@@ -13,7 +14,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(ProveedorPagoQr::class, SimuladorPagoQr::class);
+        $this->app->bind(ProveedorPagoQr::class, function (): ProveedorPagoQr {
+            return match (config('services.payment_qr_provider')) {
+                'simulador' => app(SimuladorPagoQr::class),
+                'pagosya_sandbox' => app(ProveedorQrApi::class),
+                default => throw new \InvalidArgumentException(
+                    'El proveedor de pago QR configurado no es válido.',
+                ),
+            };
+        });
     }
 
     /**

@@ -25,7 +25,22 @@ class SimuladorPagoQr implements ProveedorPagoQr
         }
     }
 
-    public function generar(int $compraId, int $montoCentavos): string
+    public function verificarConfirmacionSimulada(): void
+    {
+        $this->verificarHabilitacion();
+    }
+
+    public function nombre(): string
+    {
+        return 'simulador';
+    }
+
+    public function generar(
+        string $orderId,
+        int $montoCentavos,
+        string $successUrl,
+        string $cancelUrl,
+    ): array
     {
         $this->verificarHabilitacion();
 
@@ -35,6 +50,11 @@ class SimuladorPagoQr implements ProveedorPagoQr
             ]);
         }
 
-        return sprintf('SIMULACION-ELECTROFIX-%d-%d', $compraId, $montoCentavos);
+        return [
+            'referencia' => sprintf('SIMULACION-ELECTROFIX-%s-%d', $orderId, $montoCentavos),
+            'checkout_id' => null,
+            'data_url' => null,
+            'vence' => now()->addMinutes(5),
+        ];
     }
 }

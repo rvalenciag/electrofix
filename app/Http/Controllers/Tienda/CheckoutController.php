@@ -35,7 +35,7 @@ class CheckoutController extends Controller
         $compraId = $this->checkout->iniciar($request, $request->validated());
 
         return redirect()->route('tienda.carrito.pagos.show', $compraId)
-            ->with('estado', 'Pedido preparado. El QR corresponde a una simulación, no a un cobro real.');
+            ->with('estado', 'Pedido preparado. El QR es de prueba y la confirmación es simulada; no se realiza un cobro real.');
     }
 
     public function pago(Request $request, int $compra): View
@@ -75,6 +75,6 @@ class CheckoutController extends Controller
         $this->checkout->cancelar($compra, (int) $request->user()->getAuthIdentifier());
 
         return redirect()->route('tienda.carrito.pagos.show', $compra)
-            ->with('estado', 'Pedido cancelado; no se realizó ningún cobro ni movimiento de stock.');
+            ->with('estado', 'Pedido cancelado en ElectroFix. El QR de prueba del proveedor no se invalida y vencerá por sí solo.');
     }
 }

@@ -290,18 +290,20 @@
                             Consultar pago QR
                         </a>
                     @elseif ($pagoPendiente)
-                        <p class="mt-4 text-xs text-amber-600">QR de simulación pendiente; no se realiza un cobro real.</p>
-                        <form method="POST" action="{{ route('tienda.pedidos.pago-saldo.confirmar', $compra->id) }}">
-                            @csrf
-                            <button
-                                class="
-                                    mt-5 w-full rounded-[9px] bg-blue-600 px-4 py-3 text-xs font-semibold
-                                    text-white hover:bg-blue-700
-                                "
-                            >
-                                Confirmar simulación
-                            </button>
-                        </form>
+                        <p class="mt-4 text-xs text-amber-600">
+                            QR de prueba pendiente; no se realiza un cobro real.
+                            Válido hasta {{ $pagoPendiente->fecha_vencimiento_qr?->format('H:i') }}.
+                            Se esperan 2 minutos adicionales antes de marcarlo expirado.
+                        </p>
+                        <a
+                            href="{{ route('tienda.pedidos.pago-saldo.show', $compra->id) }}"
+                            class="
+                                mt-5 block w-full rounded-[9px] bg-blue-600 px-4 py-3 text-center text-xs
+                                font-semibold text-white hover:bg-blue-700
+                            "
+                        >
+                            Consultar pago del saldo
+                        </a>
                     @elseif ($puedePagarSaldo)
                         <p class="mt-4 text-xs text-amber-600">
                             Tienes Bs {{ number_format($pedido->saldo, 2, ',', '.') }} pendientes de pago.
@@ -318,7 +320,7 @@
                             </button>
                         </form>
                         <p class="mt-4 border-t border-slate-200 pt-4 text-xs text-slate-500">
-                            El anticipo no es reembolsable. El pago QR es una simulación.
+                            El anticipo no es reembolsable. El QR es de prueba y la confirmación es simulada.
                         </p>
                     @elseif ($puedeSolicitarEnvio)
                         <button

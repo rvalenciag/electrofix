@@ -14,7 +14,7 @@ class CheckoutService
 {
     public function __construct(
         private readonly InventarioService $inventario,
-        private readonly ProveedorPagoQr $simulador,
+        private readonly ProveedorPagoQr $proveedorQr,
     ) {}
 
     public function resumen(Request $request): array
@@ -94,7 +94,7 @@ class CheckoutService
 
     public function iniciar(Request $request, array $datos): int
     {
-        $this->simulador->verificarHabilitacion();
+        $this->proveedorQr->verificarHabilitacion();
         $clienteId = (int) $request->user()->getAuthIdentifier();
         $identificador = hash_hmac('sha256', $clienteId.':'.$datos['nonce'], (string) config('app.key'));
         $existente = $this->compraPorSolicitud($clienteId, $identificador);
@@ -215,19 +215,33 @@ class CheckoutService
                 ]);
             }
 
-            $vence = now()->addMinutes(5);
+            $orderId = 'EFX-'.substr(hash('sha256', $identificador), 0, 60);
+            $checkout = $this->proveedorQr->generar(
+                $orderId,
+                $montoPago,
+                route('tienda.pedidos.show', $compraId),
+                route('tienda.pedidos.show', $compraId),
+            );
             DB::table('pago')->insert([
                 'monto' => $this->decimal($montoPago),
                 'metodo_pago' => 'QR',
                 'estado' => 'PENDIENTE',
-                'fecha_vencimiento_qr' => $vence,
+                'fecha_vencimiento_qr' => $checkout['vence'],
+                'proveedor_qr' => $this->proveedorQr->nombre(),
+                'qr_order_id' => $this->proveedorQr->nombre() === 'pagosya_sandbox'
+                    ? $orderId
+                    : null,
+                'qr_checkout_id' => $checkout['checkout_id'],
+                'qr_data_url' => $checkout['data_url'],
                 'id_compra' => $compraId,
             ]);
-            $referenciaQr = $this->simulador->generar($compraId, $montoPago);
+            $accionQrGenerado = $this->proveedorQr->nombre() === 'pagosya_sandbox'
+                ? 'QR_PAGOSYA_GENERADO'
+                : 'QR_SIMULADO_GENERADO';
             DB::table('bitacora')->insert([
                 'modulo' => 'PAGOS',
-                'accion' => 'QR_SIMULADO_GENERADO',
-                'detalle' => 'SIMULACIÓN — no se realiza ningún cobro real. Referencia: '.$referenciaQr,
+                'accion' => $accionQrGenerado,
+                'detalle' => 'QR de prueba generado; la confirmación es simulada. Referencia: '.$checkout['referencia'],
                 'id_compra' => $compraId,
                 'id_usuario' => $request->user()->getAuthIdentifier(),
             ]);
@@ -240,7 +254,7 @@ class CheckoutService
             ]);
 
             return ['id' => $compraId, 'creada' => true];
-        }, 3);
+        }, 1);
 
         if (! $resultado['creada']) {
             return $resultado['id'];
@@ -270,7 +284,7 @@ class CheckoutService
 
     public function confirmar(int $compraId, int $clienteId): void
     {
-        $this->simulador->verificarHabilitacion();
+        $this->proveedorQr->verificarConfirmacionSimulada();
         abort_unless(
             $this->esCompraSimuladaDelCliente($compraId, $clienteId),
             404,
@@ -364,7 +378,6 @@ class CheckoutService
 
     public function cancelar(int $compraId, int $clienteId): void
     {
-        $this->simulador->verificarHabilitacion();
         abort_unless(
             $this->esCompraSimuladaDelCliente($compraId, $clienteId),
             404,
@@ -426,7 +439,7 @@ class CheckoutService
                 $query->selectRaw('1')
                     ->from('bitacora')
                     ->whereColumn('bitacora.id_compra', 'compra.id')
-                    ->where('bitacora.accion', 'QR_SIMULADO_GENERADO');
+                    ->whereIn('bitacora.accion', ['QR_SIMULADO_GENERADO', 'QR_PAGOSYA_GENERADO']);
             })
             ->first();
 
@@ -466,7 +479,7 @@ class CheckoutService
                 $query->selectRaw('1')
                     ->from('bitacora')
                     ->whereColumn('bitacora.id_compra', 'compra.id')
-                    ->where('bitacora.accion', 'QR_SIMULADO_GENERADO');
+                    ->whereIn('bitacora.accion', ['QR_SIMULADO_GENERADO', 'QR_PAGOSYA_GENERADO']);
             })
             ->orderByDesc('id')
             ->value('id');
@@ -483,7 +496,7 @@ class CheckoutService
                 $query->selectRaw('1')
                     ->from('bitacora')
                     ->whereColumn('bitacora.id_compra', 'compra.id')
-                    ->where('bitacora.accion', 'QR_SIMULADO_GENERADO');
+                    ->whereIn('bitacora.accion', ['QR_SIMULADO_GENERADO', 'QR_PAGOSYA_GENERADO']);
             })
             ->exists();
     }

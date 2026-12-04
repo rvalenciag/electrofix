@@ -36,6 +36,8 @@ database/sql/01_esquema_electrofix_db.sql
 ```
 
 El primer archivo crea la base `electrofix_db`; el segundo crea las tablas, índices, funciones y triggers de ElectroFix.
+Si la base ya existe, después de aplicar el esquema inicial ejecuta una sola vez
+`database/sql/08_integracion_pagos_qr.sql` para añadir los datos de los intentos QR.
 
 ### 1. Iniciar PostgreSQL y preparar el usuario
 
@@ -90,9 +92,16 @@ DB_PASSWORD=TU_CONTRASENA
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
+
+PAYMENT_QR_PROVIDER=pagosya_sandbox
+PAGOSYA_SANDBOX_API_KEY=TU_CLAVE_SANDBOX
+PAGOSYA_BASE_URL=https://nbjwpakpimrqfocsxkda.supabase.co/functions/v1
 ```
 
 La contraseña de PostgreSQL no es la misma que las contraseñas de las cuentas de prueba de la aplicación.
+No compartas ni subas la API key. El proveedor predeterminado crea checkouts de Sandbox; el QR no se puede pagar y PagosYa no confirma pagos ni envía webhooks. ElectroFix conserva la confirmación manual simulada, solo habilitada en `local`/`testing`, con `PAYMENT_SIMULATOR_ENABLED=true`, PostgreSQL y una base incluida en `PAYMENT_SIMULATOR_TEST_DATABASES`. Las URLs de retorno llevan al detalle del pedido y no confirman la operación.
+
+Para volver al proveedor local de demostración, configura `PAYMENT_QR_PROVIDER=simulador`. Los códigos QR generados se reutilizan al recargar la pantalla. Si una solicitud de creación falla o su respuesta no puede validarse, ElectroFix revierte la creación local y muestra que el servicio no está disponible; por tratarse de Sandbox, no se realiza un cobro. Si el proveedor alcanzó a crear un QR pero la conexión se perdió antes de recibir su respuesta, ese intento remoto podría quedar huérfano hasta que venza; el Sandbox no ofrece webhooks ni una forma de recuperar ese QR.
 
 ### 4. Crear tablas técnicas y usuarios de prueba
 
@@ -159,7 +168,7 @@ psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U electrofix -d electrofix_db \
 
 Sus recuentos esperan una base de demostración inicialmente vacía; pueden mostrar diferencias si ya existían datos. Examina las filas `REVISAR` y las alertas: la ejecución sin errores SQL no significa necesariamente que todas las comprobaciones hayan pasado.
 
-**Limitaciones conocidas:** los QR de ejemplo usan 15 minutos, aunque la regla funcional acordada es de 5 minutos más 2 de espera. El plazo de reserva de 48 horas es provisional. Los datos y algunas comprobaciones temporales deben revisarse antes de usarlos para validar los flujos acordados.
+**Limitaciones conocidas:** PagosYa Sandbox no realiza cobros ni ofrece confirmaciones automáticas; el botón de confirmación simula el resultado. Los QR se solicitan por 5 minutos y ElectroFix conserva 2 minutos adicionales de espera. El plazo de reserva de 48 horas es provisional. Los datos y algunas comprobaciones temporales deben revisarse antes de usarlos para validar los flujos acordados.
 
 ## Ejecutar en desarrollo
 

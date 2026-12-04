@@ -51,8 +51,19 @@ class MisPedidosController extends Controller
     {
         $this->pedidos->iniciarPagoSaldo($compra, (int) $request->user()->getAuthIdentifier());
 
-        return redirect()->route('tienda.pedidos.show', $compra)
-            ->with('estado', 'Se generó un pago QR simulado para el saldo. No se realizó ningún cobro real.');
+        return redirect()->route('tienda.pedidos.pago-saldo.show', $compra)
+            ->with('estado', 'Se generó un QR de prueba para liquidar el saldo. La confirmación es simulada y no se realizó ningún cobro real.');
+    }
+
+    public function pagoSaldo(Request $request, int $compra): View
+    {
+        return view('tienda.pagos.show', [
+            'pedido' => $this->pedidos->detallePagoSaldo(
+                $compra,
+                (int) $request->user()->getAuthIdentifier(),
+            ),
+            'tipoPago' => 'saldo',
+        ]);
     }
 
     public function confirmarPagoSaldo(Request $request, int $compra): RedirectResponse

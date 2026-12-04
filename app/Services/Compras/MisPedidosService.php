@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class MisPedidosService
 {
-    public function __construct(private readonly ProveedorPagoQr $simulador) {}
+    public function __construct(private readonly ProveedorPagoQr $proveedorQr) {}
 
     public function listado(int $clienteId, string $filtro = 'todos', string $buscar = '', string $orden = 'recientes')
     {
@@ -195,7 +195,7 @@ class MisPedidosService
 
     public function iniciarPagoSaldo(int $compraId, int $clienteId): void
     {
-        $this->simulador->verificarHabilitacion();
+        $this->proveedorQr->verificarHabilitacion();
 
         DB::transaction(function () use ($compraId, $clienteId): void {
             $compra = Compra::query()
@@ -225,28 +225,67 @@ class MisPedidosService
                 ]);
             }
 
-            $vence = now()->addMinutes(5);
+            $numeroIntento = DB::table('pago')
+                ->where('id_compra', $compraId)
+                ->count() + 1;
+            $orderId = sprintf('EFX-S-%d-%d', $compraId, $numeroIntento);
+            $checkout = $this->proveedorQr->generar(
+                $orderId,
+                $saldoCentavos,
+                route('tienda.pedidos.pago-saldo.show', $compraId),
+                route('tienda.pedidos.pago-saldo.show', $compraId),
+            );
             DB::table('pago')->insert([
                 'monto' => number_format($saldoCentavos / 100, 2, '.', ''),
                 'metodo_pago' => 'QR',
                 'estado' => 'PENDIENTE',
-                'fecha_vencimiento_qr' => $vence,
+                'fecha_vencimiento_qr' => $checkout['vence'],
+                'proveedor_qr' => $this->proveedorQr->nombre(),
+                'qr_order_id' => $this->proveedorQr->nombre() === 'pagosya_sandbox'
+                    ? $orderId
+                    : null,
+                'qr_checkout_id' => $checkout['checkout_id'],
+                'qr_data_url' => $checkout['data_url'],
                 'id_compra' => $compraId,
             ]);
-            $referencia = $this->simulador->generar($compraId, $saldoCentavos);
+            $accionQrGenerado = $this->proveedorQr->nombre() === 'pagosya_sandbox'
+                ? 'QR_SALDO_PAGOSYA_GENERADO'
+                : 'QR_SALDO_SIMULADO_GENERADO';
             DB::table('bitacora')->insert([
                 'modulo' => 'PAGOS',
-                'accion' => 'QR_SALDO_SIMULADO_GENERADO',
-                'detalle' => 'SIMULACIÓN — no se realiza ningún cobro real. Referencia: '.$referencia,
+                'accion' => $accionQrGenerado,
+                'detalle' => 'QR de prueba generado; la confirmación es simulada. Referencia: '.$checkout['referencia'],
                 'id_compra' => $compraId,
                 'id_usuario' => $clienteId,
             ]);
-        }, 3);
+        }, 1);
+    }
+
+    public function detallePagoSaldo(int $compraId, int $clienteId): object
+    {
+        $pedido = $this->detalle($compraId, $clienteId);
+        $tieneQrSaldo = DB::table('bitacora')
+            ->where('id_compra', $compraId)
+            ->whereIn('accion', ['QR_SALDO_SIMULADO_GENERADO', 'QR_SALDO_PAGOSYA_GENERADO'])
+            ->exists();
+
+        if (! $tieneQrSaldo
+            || (float) $pedido->compra->anticipo <= 0
+            || $pedido->compra->id_vendedor !== null) {
+            throw ValidationException::withMessages([
+                'pago' => 'No existe un intento de pago de saldo para esta reserva.',
+            ]);
+        }
+
+        $pedido->pago = $pedido->pagos->sortByDesc('id')->first();
+        $pedido->qr_expirado = $pedido->pago?->estado === 'EXPIRADO';
+
+        return $pedido;
     }
 
     public function confirmarPagoSaldo(int $compraId, int $clienteId): void
     {
-        $this->simulador->verificarHabilitacion();
+        $this->proveedorQr->verificarConfirmacionSimulada();
 
         DB::transaction(function () use ($compraId, $clienteId): void {
             $compra = Compra::query()
@@ -266,7 +305,7 @@ class MisPedidosService
                 || now()->greaterThan((new \Illuminate\Support\Carbon($pago->fecha_vencimiento_qr))->addMinutes(2))
                 || ! DB::table('bitacora')
                     ->where('id_compra', $compraId)
-                    ->where('accion', 'QR_SALDO_SIMULADO_GENERADO')
+                    ->whereIn('accion', ['QR_SALDO_SIMULADO_GENERADO', 'QR_SALDO_PAGOSYA_GENERADO'])
                     ->exists()) {
                 throw ValidationException::withMessages([
                     'pago' => 'El pago del saldo ya no está pendiente o la reserva venció.',

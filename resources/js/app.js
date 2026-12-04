@@ -115,14 +115,14 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
         if (titulo) {
             titulo.textContent = espera
                 ? 'Esperando confirmación del pago'
-                : 'Escanea este código';
+                : 'Código QR de prueba';
         }
         if (subtitulo) {
             subtitulo.textContent = espera
-                ? 'El QR venció. El banco puede confirmar el pago durante 2 minutos más.'
+                ? 'El QR venció. Se conserva una espera adicional de 2 minutos; la confirmación es simulada.'
                 : seccion.dataset.reserva === 'true'
-                    ? 'Escanea el QR para pagar el anticipo de tu reserva.'
-                    : 'Escanea el código desde tu aplicación bancaria y confirma el pago.';
+                    ? 'Este QR de prueba corresponde al anticipo de tu reserva.'
+                    : 'Este QR de prueba corresponde al pago de tu compra.';
         }
         if (importeLabel) {
             importeLabel.textContent = espera
@@ -139,8 +139,8 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
         }
         if (ayuda) {
             ayuda.textContent = espera
-                ? 'No generes otro pago; se verificará la transacción.'
-                : 'La confirmación del pago se mostrará automáticamente.';
+                ? 'La espera adicional se controla localmente; no hay confirmación bancaria.'
+                : 'Usa «Confirmar simulación» para completar esta demostración.';
         }
     };
 
