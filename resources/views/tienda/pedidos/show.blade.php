@@ -17,6 +17,8 @@
             && in_array($compra->estado, ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'], true)
             && $pedido->saldo > 0
             && (! $compra->fecha_hora_vencimiento || now()->lessThanOrEqualTo($compra->fecha_hora_vencimiento));
+        $puedeConfirmarRecepcion = $compra->modalidad_entrega === 'ENVIO'
+            && $compra->estado === 'DESPACHADO';
         $estados = [
             'PENDIENTE_PAGO' => 'Pendiente de pago',
             'PENDIENTE' => 'Pendiente',
@@ -242,36 +244,7 @@
             </section>
 
             <aside class="space-y-6">
-                <section class="min-h-[350px] rounded-[14px] border border-slate-200 bg-white p-6 shadow-[0_4px_13px_rgba(15,23,42,0.07)]">
-                    <div class="flex items-center justify-between gap-3 border-b border-slate-200 pb-4">
-                        <h2 class="text-lg font-bold text-slate-900">Seguimiento</h2>
-                        <span class="rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-700">
-                            {{ $estados[$compra->estado] ?? $compra->estado }}
-                        </span>
-                    </div>
-                    <ol class="mt-5 space-y-5">
-                        @foreach ($pasos as [$texto, $completado, $error])
-                            <li
-                                @class([
-                                    'flex items-center gap-4 text-xs',
-                                    'text-red-600' => $error,
-                                    'font-semibold text-slate-900' => $completado && ! $error,
-                                    'text-slate-500' => ! $completado,
-                                ])
-                            >
-                                <span
-                                    @class([
-                                        'size-4 shrink-0 rounded-full border',
-                                        'border-red-600 bg-red-600' => $error,
-                                        'border-emerald-500 bg-emerald-500' => $completado && ! $error,
-                                        'border-slate-200 bg-slate-100' => ! $completado,
-                                    ])
-                                ></span>
-                                {{ $texto }}
-                            </li>
-                        @endforeach
-                    </ol>
-                </section>
+                <x-pedidos.seguimiento :pasos="$pasos" />
                 <section class="rounded-[14px] border border-slate-200 bg-white p-6 shadow-[0_4px_13px_rgba(15,23,42,0.07)]">
                     <h2 class="text-base font-bold text-slate-900">¿Qué puedo hacer ahora?</h2>
                     @if ($pagoInicialExpirado)
@@ -333,6 +306,17 @@
                         <p class="mt-4 border-t border-slate-200 pt-4 text-xs text-slate-800">
                             Envío posible hasta «Listo para retiro».
                         </p>
+                    @elseif ($puedeConfirmarRecepcion)
+                        <p class="mt-4 text-xs text-slate-600">
+                            ¿Ya recibiste tu pedido? Confirma la recepción para actualizar su seguimiento.
+                        </p>
+                        <button
+                            type="button"
+                            data-dialog-open="confirmar-recepcion"
+                            class="mt-5 w-full rounded-[9px] bg-blue-600 px-4 py-3 text-xs font-semibold text-white hover:bg-blue-700"
+                        >
+                            Confirmar recepción
+                        </button>
                     @else
                         <p class="mt-4 text-xs text-slate-500">
                             {{ $compra->modalidad_entrega === 'ENVIO' ? 'Solicitud de envío registrada.' : 'Consulta el estado de tu pedido.' }}
@@ -402,6 +386,38 @@
                         </button>
                         <button class="rounded-[9px] bg-blue-600 px-6 py-3 text-xs font-semibold text-white hover:bg-blue-700">
                             Confirmar solicitud
+                        </button>
+                    </div>
+                </form>
+            </dialog>
+        @endif
+        @if ($puedeConfirmarRecepcion)
+            <dialog
+                id="confirmar-recepcion"
+                class="m-auto w-[min(520px,calc(100%-2rem))] rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/30"
+            >
+                <form
+                    method="POST"
+                    action="{{ route('tienda.pedidos.recepcion.confirmar', $compra->id) }}"
+                    class="p-6 sm:p-8"
+                >
+                    @csrf
+                    <h2 class="text-xl font-bold text-slate-900">Confirmar recepción</h2>
+                    <p class="mt-3 text-sm text-slate-600">
+                        ¿Confirmas que recibiste este pedido? Su estado cambiará a «Entregado».
+                    </p>
+                    <div class="mt-6 flex justify-end gap-3">
+                        <button
+                            type="button"
+                            data-dialog-close
+                            class="rounded-[9px] border border-slate-200 px-6 py-3 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            class="rounded-[9px] bg-blue-600 px-6 py-3 text-xs font-semibold text-white hover:bg-blue-700"
+                        >
+                            Confirmar recepción
                         </button>
                     </div>
                 </form>

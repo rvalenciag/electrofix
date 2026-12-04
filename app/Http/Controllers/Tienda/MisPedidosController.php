@@ -32,6 +32,14 @@ class MisPedidosController extends Controller
         ]);
     }
 
+    public function confirmarRecepcion(Request $request, int $compra): RedirectResponse
+    {
+        $this->pedidos->confirmarRecepcion($compra, (int) $request->user()->getAuthIdentifier());
+
+        return redirect()->route('tienda.pedidos.show', $compra)
+            ->with('estado', 'Recepción confirmada. El pedido figura como entregado.');
+    }
+
     public function solicitarEnvio(SolicitarEnvioPedidoRequest $request, int $compra): RedirectResponse
     {
         $this->pedidos->solicitarEnvio(

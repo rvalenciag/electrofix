@@ -88,6 +88,10 @@ Route::prefix('mis-pedidos')
             ->whereNumber('compra')
             ->name('envio.store')
             ->block(30, 10);
+        Route::post('/{compra}/confirmar-recepcion', [MisPedidosController::class, 'confirmarRecepcion'])
+            ->whereNumber('compra')
+            ->name('recepcion.confirmar')
+            ->block(30, 10);
         Route::post('/{compra}/pago-saldo', [MisPedidosController::class, 'iniciarPagoSaldo'])
             ->whereNumber('compra')
             ->name('pago-saldo.store')

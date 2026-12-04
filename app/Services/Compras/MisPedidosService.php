@@ -6,6 +6,7 @@ use App\Models\Compra;
 use App\Models\Pago;
 use App\Services\Pagos\ProveedorPagoQr;
 use App\Support\ImagenProducto;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -74,6 +75,34 @@ class MisPedidosService
             'saldo' => max(0, $totalCentavos - $confirmadoCentavos) / 100,
             'pago_pendiente' => $pagos->firstWhere('estado', 'PENDIENTE'),
         ];
+    }
+
+    public function confirmarRecepcion(int $compraId, int $clienteId): void
+    {
+        DB::transaction(function () use ($compraId, $clienteId): void {
+            $compra = Compra::query()
+                ->whereKey($compraId)
+                ->where('id_cliente', $clienteId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($compra->modalidad_entrega !== 'ENVIO' || $compra->estado !== 'DESPACHADO') {
+                throw ValidationException::withMessages([
+                    'recepcion' => 'Solo puedes confirmar la recepción de un pedido enviado que esté despachado.',
+                ]);
+            }
+
+            $compra->estado = 'ENTREGADO';
+            $compra->save();
+
+            DB::table('bitacora')->insert([
+                'modulo' => 'PEDIDOS',
+                'accion' => 'RECEPCION_CLIENTE_CONFIRMADA',
+                'detalle' => 'El cliente confirmó voluntariamente la recepción del pedido.',
+                'id_compra' => $compraId,
+                'id_usuario' => $clienteId,
+            ]);
+        }, 3);
     }
 
     private function detalles(array $compraIds)
@@ -302,7 +331,7 @@ class MisPedidosService
             if (! $pago
                 || ! in_array($compra->estado, ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'], true)
                 || (float) $compra->anticipo <= 0
-                || now()->greaterThan((new \Illuminate\Support\Carbon($pago->fecha_vencimiento_qr))->addMinutes(2))
+                || now()->greaterThan((new Carbon($pago->fecha_vencimiento_qr))->addMinutes(2))
                 || ! DB::table('bitacora')
                     ->where('id_compra', $compraId)
                     ->whereIn('accion', ['QR_SALDO_SIMULADO_GENERADO', 'QR_SALDO_PAGOSYA_GENERADO'])

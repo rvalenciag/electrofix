@@ -12,11 +12,11 @@
         $puedeOperar = $compra->estado !== 'PENDIENTE_PAGO'
             && ($compra->estado !== 'CANCELADO' || (auth()->user()->rol === 'ADMINISTRADOR' && $pedido->qr_inicial_expirado));
         $hitos = [
-            [$reserva ? 'Reserva confirmada' : 'Compra confirmada', ! in_array($compra->estado, ['PENDIENTE_PAGO', 'CANCELADO'], true)],
-            [$reserva ? 'Anticipo recibido' : 'Pago confirmado', $pedido->pagado > 0],
-            ['En preparación', in_array($compra->estado, ['EN_PREPARACION', 'LISTO_PARA_RETIRO', 'DESPACHADO', 'ENTREGADO'], true)],
-            [$compra->modalidad_entrega === 'ENVIO' ? 'Despachado' : 'Listo para retiro', in_array($compra->estado, ['LISTO_PARA_RETIRO', 'DESPACHADO', 'ENTREGADO'], true)],
-            ['Entregado', $compra->estado === 'ENTREGADO'],
+            [$reserva ? 'Reserva confirmada' : 'Compra confirmada', ! in_array($compra->estado, ['PENDIENTE_PAGO', 'CANCELADO'], true), false],
+            [$reserva ? 'Anticipo recibido' : 'Pago confirmado', $pedido->pagado > 0, false],
+            ['En preparación', in_array($compra->estado, ['EN_PREPARACION', 'LISTO_PARA_RETIRO', 'DESPACHADO', 'ENTREGADO'], true), false],
+            [$compra->modalidad_entrega === 'ENVIO' ? 'Despachado' : 'Listo para retiro', in_array($compra->estado, ['LISTO_PARA_RETIRO', 'DESPACHADO', 'ENTREGADO'], true), false],
+            ['Entregado', $compra->estado === 'ENTREGADO', false],
         ];
         $caja = 'rounded-[13px] border border-slate-300 bg-white p-5 shadow-[0_4px_14px_rgba(15,23,42,0.09)]';
     @endphp
@@ -140,20 +140,7 @@
                 @endif
             </section>
 
-            <section class="{{ $caja }} min-h-[369px]">
-                <h3 class="border-b border-slate-200 pb-4 text-[17px] font-bold text-slate-900">Seguimiento del pedido</h3>
-                <ol class="mt-5">
-                    @foreach ($hitos as [$etiqueta, $completado])
-                        <li class="relative flex min-h-[51px] items-start gap-4 text-[13px] {{ $completado ? 'font-semibold text-slate-900' : 'text-slate-500' }}">
-                            @if (! $loop->last)<span class="absolute left-[10px] top-[25px] h-[23px] w-[2px] {{ $completado && $hitos[$loop->index + 1][1] ? 'bg-emerald-700' : 'bg-slate-300' }}"></span>@endif
-                            <span class="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-slate-300 {{ $completado ? 'bg-emerald-50' : 'bg-slate-50' }}">
-                                @if ($completado)<img src="{{ asset('images/pedidos-web/completado.svg') }}" alt="Completado">@endif
-                            </span>
-                            <span class="pt-0.5">{{ $etiqueta }}</span>
-                        </li>
-                    @endforeach
-                </ol>
-            </section>
+            <x-pedidos.seguimiento :pasos="$hitos" />
 
             <section class="{{ $caja }} min-h-[192px]">
                 <h3 class="flex items-center gap-3 text-[17px] font-bold text-slate-900"><img src="{{ asset('images/pedidos-web/cobro.svg') }}" alt=""> Resumen del pago</h3>
