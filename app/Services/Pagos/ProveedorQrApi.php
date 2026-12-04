@@ -49,6 +49,7 @@ class ProveedorQrApi implements ProveedorPagoQr
         int $montoCentavos,
         string $successUrl,
         string $cancelUrl,
+        int $expirationMinutes = 5,
     ): array {
         $this->verificarHabilitacion();
 
@@ -65,7 +66,7 @@ class ProveedorQrApi implements ProveedorPagoQr
                     'amount' => round($montoCentavos / 100, 2),
                     'currency' => 'BOB',
                     'order_id' => $orderId,
-                    'expiration_minutes' => 5,
+                    'expiration_minutes' => $expirationMinutes,
                     'success_url' => $successUrl,
                     'cancel_url' => $cancelUrl,
                 ]);

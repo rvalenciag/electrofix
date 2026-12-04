@@ -12,6 +12,12 @@ use Illuminate\Validation\ValidationException;
 
 class MisPedidosService
 {
+    private const VIGENCIA_MAXIMA_QR_SALDO_MINUTOS = 30;
+
+    private const MARGEN_RESERVA_QR_MINUTOS = 3;
+
+    private const VIGENCIA_MINIMA_QR_MINUTOS = 5;
+
     public function __construct(private readonly ProveedorPagoQr $proveedorQr) {}
 
     public function listado(int $clienteId, string $filtro = 'todos', string $buscar = '', string $orden = 'recientes')
@@ -248,9 +254,24 @@ class MisPedidosService
                 || $compra->id_vendedor !== null
                 || ! in_array($compra->estado, ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'], true)
                 || $saldoCentavos <= 0
-                || ($compra->fecha_hora_vencimiento && now()->greaterThan($compra->fecha_hora_vencimiento))) {
+                || ! $compra->fecha_hora_vencimiento
+                || now()->greaterThanOrEqualTo($compra->fecha_hora_vencimiento)) {
                 throw ValidationException::withMessages([
                     'pago' => 'La reserva no está vigente o no tiene saldo pendiente.',
+                ]);
+            }
+
+            $limiteQr = Carbon::parse($compra->fecha_hora_vencimiento)
+                ->subMinutes(self::MARGEN_RESERVA_QR_MINUTOS);
+            $segundosDisponibles = now()->diffInSeconds($limiteQr, false);
+            $vigenciaMinutos = min(
+                self::VIGENCIA_MAXIMA_QR_SALDO_MINUTOS,
+                (int) floor($segundosDisponibles / 60),
+            );
+
+            if ($vigenciaMinutos < self::VIGENCIA_MINIMA_QR_MINUTOS) {
+                throw ValidationException::withMessages([
+                    'pago' => 'La reserva está por vencer y ya no hay tiempo suficiente para generar un QR de pago.',
                 ]);
             }
 
@@ -263,6 +284,7 @@ class MisPedidosService
                 $saldoCentavos,
                 route('tienda.pedidos.pago-saldo.show', $compraId),
                 route('tienda.pedidos.pago-saldo.show', $compraId),
+                $vigenciaMinutos,
             );
             DB::table('pago')->insert([
                 'monto' => number_format($saldoCentavos / 100, 2, '.', ''),
@@ -331,6 +353,8 @@ class MisPedidosService
             if (! $pago
                 || ! in_array($compra->estado, ['PENDIENTE', 'EN_PREPARACION', 'LISTO_PARA_RETIRO'], true)
                 || (float) $compra->anticipo <= 0
+                || ! $compra->fecha_hora_vencimiento
+                || now()->greaterThanOrEqualTo($compra->fecha_hora_vencimiento)
                 || now()->greaterThan((new Carbon($pago->fecha_vencimiento_qr))->addMinutes(2))
                 || ! DB::table('bitacora')
                     ->where('id_compra', $compraId)

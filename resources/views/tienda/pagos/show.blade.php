@@ -16,6 +16,7 @@
         $vencimiento = $pendiente
             ? \Illuminate\Support\Carbon::parse($pago->fecha_vencimiento_qr)
             : null;
+        $vencimientoLocal = $vencimiento?->copy()->timezone('America/La_Paz');
         $esperaAdicional = $pendiente && now()->greaterThanOrEqualTo($vencimiento);
         $qrSimulacion = [
             '#######...#.#....#....#######',
@@ -291,7 +292,7 @@
                                 height="23"
                             >
                             <span data-pago-mensaje>
-                                Pago pendiente · {{ $esperaAdicional ? '02:00 de espera adicional' : 'QR válido hasta '.$vencimiento->format('H:i') }}
+                                Pago pendiente · {{ $esperaAdicional ? '02:00 de espera adicional' : 'QR válido hasta '.$vencimientoLocal->format('H:i') }}
                             </span>
                         </p>
                         <p class="mt-2 text-xs text-slate-500" data-pago-ayuda>
@@ -301,7 +302,7 @@
                 @elseif ($pendiente && $pagoSaldo)
                     <div class="mt-6 rounded-[12px] bg-blue-50 px-4 py-4 text-center">
                         <p class="text-sm font-semibold text-blue-600" role="status">
-                            QR de saldo pendiente · válido hasta {{ $vencimiento->format('H:i') }}
+                            QR de saldo pendiente · válido hasta {{ $vencimientoLocal->format('H:i') }}
                         </p>
                         <p class="mt-2 text-xs text-slate-600">
                             Si vence este QR, tu reserva seguirá vigente hasta su propio vencimiento.

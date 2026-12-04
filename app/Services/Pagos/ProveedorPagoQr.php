@@ -25,5 +25,6 @@ interface ProveedorPagoQr
         int $montoCentavos,
         string $successUrl,
         string $cancelUrl,
+        int $expirationMinutes = 5,
     ): array;
 }

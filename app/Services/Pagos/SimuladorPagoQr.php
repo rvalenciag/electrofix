@@ -40,6 +40,7 @@ class SimuladorPagoQr implements ProveedorPagoQr
         int $montoCentavos,
         string $successUrl,
         string $cancelUrl,
+        int $expirationMinutes = 5,
     ): array
     {
         $this->verificarHabilitacion();
@@ -54,7 +55,7 @@ class SimuladorPagoQr implements ProveedorPagoQr
             'referencia' => sprintf('SIMULACION-ELECTROFIX-%s-%d', $orderId, $montoCentavos),
             'checkout_id' => null,
             'data_url' => null,
-            'vence' => now()->addMinutes(5),
+            'vence' => now()->addMinutes($expirationMinutes),
         ];
     }
 }
