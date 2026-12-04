@@ -39,32 +39,20 @@ class PosService
             $lineas,
         ));
         $revision = $this->crearRevision($lineas, $cliente);
-        $comprobante = $this->comprobante();
-        $detallesComprobante = $comprobante
-            ? DB::table('detalle_compra')
-                ->join('variante_producto', 'variante_producto.id', '=', 'detalle_compra.id_variante_producto')
-                ->where('detalle_compra.id_compra', $comprobante->id)
-                ->orderBy('detalle_compra.id_detalle')
-                ->get([
-                    'variante_producto.nombre',
-                    'variante_producto.codigo',
-                    'detalle_compra.cantidad',
-                    'detalle_compra.precio_unitario',
-                ])
-            : collect();
 
         return [
             'variantes' => $variantes,
             'categorias' => $categorias,
             'lineas' => $lineas,
             'cliente' => $cliente,
+            'clienteNombre' => $cliente
+                ? ($this->buscarCliente($cliente)['nombre'] ?? null)
+                : null,
             'metodoPago' => Session::get(self::METODO_PAGO, 'EFECTIVO'),
             'totalCentavos' => $subtotal,
             'totalTexto' => $this->dinero($subtotal),
             'revision' => $revision,
             'usuario' => $usuario,
-            'comprobante' => $comprobante,
-            'detallesComprobante' => $detallesComprobante,
         ];
     }
 
@@ -125,6 +113,13 @@ class PosService
             return;
         }
 
+        $codigo = trim($codigo);
+        if (str_starts_with(strtoupper($codigo), 'CLI-')) {
+            $codigo = 'CLI-'.substr($codigo, 4);
+        } else {
+            $codigo = 'CLI-'.$codigo;
+        }
+
         $resultado = $this->buscarCliente($codigo);
         if (! $resultado['valido']) {
             throw ValidationException::withMessages(['codigo_cliente' => $resultado['mensaje']]);
@@ -169,6 +164,9 @@ class PosService
         if ($variante->qr_inicial_vencido) {
             throw ValidationException::withMessages(['cantidad' => 'La disponibilidad requiere conciliar un pago QR inicial vencido.']);
         }
+        if ($accion === 'agregar') {
+            $cantidad = (int) ($ticket[$varianteId] ?? 0) + 1;
+        }
         if ($cantidad > (int) $variante->unidades_disponibles) {
             throw ValidationException::withMessages([
                 'cantidad' => "Stock insuficiente: solicitadas {$cantidad}; disponibles {$variante->unidades_disponibles}.",
@@ -179,7 +177,7 @@ class PosService
         Session::put(self::TICKET, $ticket);
     }
 
-    public function registrarVenta(Usuario $usuario, array $datos): int
+    public function registrarVenta(Usuario $usuario, array $datos): void
     {
         $lineas = $this->lineasTicket();
         if ($lineas === []) {
@@ -201,7 +199,7 @@ class PosService
             throw ValidationException::withMessages(['venta' => 'Esta confirmación ya fue recibida. Comprueba el resultado antes de intentar otra venta.']);
         }
 
-        $compraId = DB::transaction(function () use ($usuario, $datos, $lineas, $cliente): int {
+        DB::transaction(function () use ($usuario, $datos, $lineas, $cliente): void {
             $vendedorActual = DB::table('usuario')
                 ->where('id', $usuario->id)
                 ->lockForUpdate()
@@ -321,13 +319,9 @@ class PosService
                 }
             }
 
-            return (int) $compraId;
         }, 3);
 
         Session::forget([self::TICKET, self::CLIENTE, self::REVISION]);
-        Session::put('vendedor.pos.comprobante', $compraId);
-
-        return $compraId;
     }
 
     public function nuevaVenta(): void
@@ -405,33 +399,6 @@ class PosService
         Session::put(self::REVISION, $revision);
 
         return $revision;
-    }
-
-    private function comprobante(): ?object
-    {
-        $id = Session::get('vendedor.pos.comprobante');
-        if (! $id) {
-            return null;
-        }
-        Session::forget('vendedor.pos.comprobante');
-
-        return DB::table('compra')
-            ->join('usuario as vendedor', 'vendedor.id', '=', 'compra.id_vendedor')
-            ->leftJoin('usuario as cliente', 'cliente.id', '=', 'compra.id_cliente')
-            ->join('pago', 'pago.id_compra', '=', 'compra.id')
-            ->where('compra.id', $id)
-            ->select([
-                'compra.id',
-                'compra.fecha_hora',
-                'compra.total',
-                'pago.metodo_pago',
-                'vendedor.nombres as vendedor_nombres',
-                'vendedor.apellidos as vendedor_apellidos',
-                'cliente.codigo_usuario as cliente_codigo',
-                'cliente.nombres as cliente_nombres',
-                'cliente.apellidos as cliente_apellidos',
-            ])
-            ->first();
     }
 
     private function dinero(int $centavos): string

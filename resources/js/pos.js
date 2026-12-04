@@ -14,15 +14,13 @@ const clienteForm = document.getElementById('pos-cliente-form');
 const metodoForm = document.getElementById('pos-metodo-form');
 const ventaForm = document.getElementById('pos-venta-form');
 const stockOverlay = document.getElementById('pos-stock-overlay');
-const qrOverlay = document.getElementById('pos-qr-overlay');
-const qrCheckbox = document.getElementById('pos-qr-confirmed');
+const saleReviewOverlay = document.getElementById('pos-sale-review-overlay');
+const saleReviewContent = document.querySelector('[data-pos-sale-review-content]');
+const saleReviewError = document.querySelector('[data-pos-sale-review-error]');
+const saleReviewQrConfirmation = document.querySelector('[data-pos-review-qr-confirmation]');
+const saleReviewQrCheckbox = document.querySelector('[data-pos-review-qr-confirmed]');
 const pagoConfirmado = document.getElementById('pos-confirmar-pago');
 const metodoSeleccionado = () => metodoForm?.querySelector('[name="metodo_pago"]:checked');
-
-document.querySelector('[data-comprobante-close]')?.addEventListener('click', (event) => {
-    event.preventDefault();
-    document.querySelector('[data-comprobante]')?.setAttribute('hidden', '');
-});
 
 if (productos && paginacion && ticket && busqueda && categoria) {
     const filtroFallback = document.querySelector('[data-pos-search-submit]');
@@ -36,7 +34,7 @@ if (productos && paginacion && ticket && busqueda && categoria) {
     let temporizadorCliente;
     let secuenciaCliente = 0;
     let restaurarFocoModal = null;
-    let confirmacionQrEnCurso = false;
+    let confirmacionVentaEnCurso = false;
     let envioVentaEnCurso = false;
 
     const parametros = () => {
@@ -175,6 +173,9 @@ if (productos && paginacion && ticket && busqueda && categoria) {
             }
 
             ticket.innerHTML = resultado.ticket;
+            if (saleReviewContent && resultado.revisionVenta) {
+                saleReviewContent.innerHTML = resultado.revisionVenta;
+            }
             const revision = ventaForm?.querySelector('[name="revision"]');
             const nonce = ventaForm?.querySelector('[name="nonce"]');
             const total = document.querySelector('[data-pos-total]');
@@ -186,7 +187,7 @@ if (productos && paginacion && ticket && busqueda && categoria) {
                 submitVenta.disabled = !ticket.querySelector('.pos-ticket-line');
             }
             if (formulario === clienteForm && estadoCliente) {
-                mostrarClienteAsociado(clienteInput?.value.trim() || '');
+                mostrarClienteAsociado(resultado.clienteNombre || '');
                 estadoCliente.classList.remove('pos-client-status--error');
             }
         } catch (error) {
@@ -200,11 +201,11 @@ if (productos && paginacion && ticket && busqueda && categoria) {
         }
     };
 
-    const mostrarClienteAsociado = (codigo) => {
+    const mostrarClienteAsociado = (nombre) => {
         if (!estadoCliente) return;
         estadoCliente.replaceChildren();
-        if (!codigo) return;
-        estadoCliente.append(document.createTextNode(`${codigo} `));
+        if (!nombre) return;
+        estadoCliente.append(document.createTextNode(`${nombre} `));
         const quitar = document.createElement('button');
         quitar.type = 'button';
         quitar.dataset.posRemoveClient = '';
@@ -213,12 +214,26 @@ if (productos && paginacion && ticket && busqueda && categoria) {
         estadoCliente.append(quitar);
     };
 
-    const abrirConfirmacionQr = () => {
-        const total = document.querySelector('[data-pos-total]')?.textContent?.trim() || '';
-        const totalQr = document.querySelector('[data-pos-qr-total]');
-        if (totalQr) totalQr.textContent = total;
-        if (qrCheckbox instanceof HTMLInputElement) qrCheckbox.checked = false;
-        abrirModal(qrOverlay);
+    const codigoClienteCompleto = (valor) => {
+        const sufijo = valor.trim().replace(/^CLI-/i, '');
+
+        return sufijo ? `CLI-${sufijo}` : '';
+    };
+
+    const abrirRevisionVenta = () => {
+        if (!(saleReviewOverlay instanceof HTMLElement)) return;
+        if (saleReviewQrConfirmation instanceof HTMLElement) {
+            saleReviewQrConfirmation.hidden = metodoSeleccionado()?.value !== 'QR';
+        }
+        if (saleReviewQrCheckbox instanceof HTMLInputElement) {
+            saleReviewQrCheckbox.checked = false;
+        }
+        if (saleReviewError instanceof HTMLElement) {
+            saleReviewError.textContent = '';
+            saleReviewError.hidden = true;
+        }
+        abrirModal(saleReviewOverlay);
+        saleReviewOverlay.querySelector('[data-pos-sale-review-focus]')?.focus();
     };
 
     busqueda.addEventListener('input', programarBusqueda);
@@ -250,7 +265,8 @@ if (productos && paginacion && ticket && busqueda && categoria) {
 
     clienteInput?.addEventListener('input', () => {
         window.clearTimeout(temporizadorCliente);
-        const codigo = clienteInput.value.trim();
+        clienteInput.value = clienteInput.value.replace(/^CLI-/i, '');
+        const codigo = codigoClienteCompleto(clienteInput.value);
         const version = ++secuenciaCliente;
         if (!estadoCliente) return;
         if (!codigo) {
@@ -269,7 +285,7 @@ if (productos && paginacion && ticket && busqueda && categoria) {
                 const resultado = await respuesta.json();
                 if (version !== secuenciaCliente) return;
                 estadoCliente.textContent = resultado.valido
-                    ? `${resultado.nombre} · ${resultado.codigo}`
+                    ? resultado.nombre
                     : resultado.mensaje;
                 estadoCliente.classList.toggle('pos-client-status--error', !resultado.valido);
             } catch {
@@ -329,17 +345,32 @@ if (productos && paginacion && ticket && busqueda && categoria) {
             cargarProductos();
             return;
         }
-        if (event.target.closest('[data-pos-qr-close]')) {
-            cerrarModal(qrOverlay);
+        if (event.target.closest('[data-pos-sale-review-close]')) {
+            cerrarModal(saleReviewOverlay);
             return;
         }
-        if (event.target.closest('[data-pos-qr-confirm]')) {
-            if (!(qrCheckbox instanceof HTMLInputElement) || !qrCheckbox.checked) {
-                qrCheckbox?.focus();
+        if (event.target.closest('[data-pos-sale-confirm]')) {
+            if (metodoSeleccionado()?.value === 'QR'
+                && (!(saleReviewQrCheckbox instanceof HTMLInputElement) || !saleReviewQrCheckbox.checked)) {
+                if (saleReviewError instanceof HTMLElement) {
+                    saleReviewError.textContent = 'Confirma que recibiste el pago QR presencial antes de registrar la venta.';
+                    saleReviewError.hidden = false;
+                }
+                saleReviewQrCheckbox?.focus();
                 return;
             }
-            confirmacionQrEnCurso = true;
+            if (saleReviewError instanceof HTMLElement) {
+                saleReviewError.textContent = '';
+                saleReviewError.hidden = true;
+            }
+            confirmacionVentaEnCurso = true;
+            if (pagoConfirmado instanceof HTMLInputElement) {
+                pagoConfirmado.checked = true;
+                pagoConfirmado.removeAttribute('disabled');
+            }
+            cerrarModal(saleReviewOverlay);
             ventaForm?.requestSubmit();
+            return;
         }
     });
 
@@ -363,7 +394,7 @@ if (productos && paginacion && ticket && busqueda && categoria) {
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
         if (stockOverlay && !stockOverlay.hidden) cerrarModal(stockOverlay);
-        if (qrOverlay && !qrOverlay.hidden) cerrarModal(qrOverlay);
+        if (saleReviewOverlay && !saleReviewOverlay.hidden) cerrarModal(saleReviewOverlay);
     });
 
     ventaForm?.addEventListener('submit', async (event) => {
@@ -371,13 +402,12 @@ if (productos && paginacion && ticket && busqueda && categoria) {
             event.preventDefault();
             return;
         }
-        if (confirmacionQrEnCurso) {
-            confirmacionQrEnCurso = false;
-        } else if (metodoSeleccionado()?.value === 'QR') {
+        if (!confirmacionVentaEnCurso) {
             event.preventDefault();
-            abrirConfirmacionQr();
+            abrirRevisionVenta();
             return;
         }
+        confirmacionVentaEnCurso = false;
 
         if (!(pagoConfirmado instanceof HTMLInputElement)) return;
         event.preventDefault();
@@ -407,11 +437,15 @@ if (productos && paginacion && ticket && busqueda && categoria) {
                     || 'No se pudo confirmar la venta.';
                 if (/stock|disponib|conciliar|revisi[oó]n/i.test(mensaje)) {
                     mostrarDisponibilidadInsuficiente(mensaje);
-                } else if (estadoProductos) {
-                    estadoProductos.textContent = mensaje;
-                    estadoProductos.classList.remove('sr-only');
+                } else if (saleReviewError instanceof HTMLElement) {
+                    abrirRevisionVenta();
+                    saleReviewError.textContent = mensaje;
+                    saleReviewError.hidden = false;
                 }
                 envioVentaEnCurso = false;
+                if (pagoConfirmado instanceof HTMLInputElement) {
+                    pagoConfirmado.checked = false;
+                }
                 if (boton instanceof HTMLButtonElement) {
                     boton.disabled = false;
                     boton.textContent = 'Registrar venta';

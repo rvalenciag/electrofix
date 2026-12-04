@@ -172,19 +172,33 @@ Sus recuentos esperan una base de demostración inicialmente vacía; pueden most
 
 ## Ejecutar en desarrollo
 
-Abre dos terminales en la raíz del proyecto. En la primera, inicia Laravel:
+Abre tres terminales en la raíz del proyecto. En la primera, inicia Laravel:
 
 ```bash
 php artisan serve
 ```
 
-En la segunda, inicia Vite:
+En la segunda, inicia el scheduler para que los vencimientos de QR y reservas se procesen aunque no haya una página abierta:
+
+```bash
+php artisan schedule:work
+```
+
+En la tercera, inicia Vite:
 
 ```bash
 npm run dev
 ```
 
 Abre la dirección que indique Laravel en la terminal; normalmente es `http://127.0.0.1:8000`.
+
+Si utilizas `composer dev`, el proceso `schedule:work` se inicia automáticamente en el entorno `local`.
+
+En producción, configura el cron del servidor para ejecutar Laravel cada minuto desde la raíz de la aplicación:
+
+```cron
+* * * * * cd /ruta/a/electrofix && php artisan schedule:run >> /dev/null 2>&1
+```
 
 ## Autenticación
 

@@ -324,7 +324,7 @@
                 @endif
 
                 @if ($pendiente)
-                    <div class="mt-4 flex flex-wrap justify-end gap-3" data-pago-acciones>
+                    <div class="mt-4 flex flex-wrap justify-end gap-3">
                         <form
                             method="POST"
                             action="{{ $pagoSaldo

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Services\Pagos\ProveedorPagoQr;
 use App\Services\Pagos\ProveedorQrApi;
 use App\Services\Pagos\SimuladorPagoQr;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        if ($this->app->runningInConsole() && $this->app->environment('local')) {
+            DevCommands::artisan('schedule:work', 'scheduler');
+        }
     }
 }

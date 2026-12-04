@@ -130,7 +130,7 @@
                                 </label>
                                 <textarea
                                     id="producto-descripcion-lectura"
-                                    rows="2"
+                                    rows="4"
                                     readonly
                                     class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-3 text-xs text-slate-700"
                                 >{{ $producto->descripcion }}</textarea>
@@ -251,7 +251,7 @@
                             id="datos-comerciales-titulo"
                             class="text-base font-bold"
                         >
-                            2. Datos comerciales de la variante
+                            2. Datos comerciales del producto
                         </h2>
 
                         <div class="grid gap-4 sm:grid-cols-2">
@@ -414,22 +414,46 @@
                                 for="variante-descripcion"
                                 class="mb-2 block text-xs font-semibold"
                             >
-                                Descripción de la variante
+                                Descripción comercial del producto
                             </label>
                             <textarea
                                 id="variante-descripcion"
                                 name="descripcion"
-                                rows="8"
+                                rows="10"
                                 class="w-full rounded-lg border border-slate-300 px-3 py-3 text-xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                             >{{ old('descripcion', $variante?->descripcion) }}</textarea>
-                            <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
-                                Escribe primero una descripción breve. Para agregar secciones, inicia una línea con
-                                <code class="rounded bg-slate-100 px-1 py-0.5 font-semibold text-slate-700">##</code>
-                                y el título, por ejemplo
-                                <code class="rounded bg-slate-100 px-1 py-0.5 font-semibold text-slate-700">## Contenido incluido</code>.
-                                Debajo, usa líneas que comiencen con guion para crear una lista.
-                                Puedes usar Indicaciones, Instalación, Precauciones, Garantía y Compatibilidad.
-                            </p>
+                            <div class="mt-2 space-y-2 text-[11px] leading-relaxed text-slate-500">
+                                <p>
+                                    Escribe primero una descripción breve. Para agregar secciones, escribe el título
+                                    en una línea y debajo agrega cada elemento comenzando con un guion:
+                                </p>
+                                <ul class="list-inside list-disc space-y-1">
+                                    <li>
+                                        <code class="rounded bg-slate-100 px-1 py-0.5 font-semibold text-slate-700">
+                                            ## Contenido incluido
+                                        </code>
+                                    </li>
+                                    <li>
+                                        <code class="rounded bg-slate-100 px-1 py-0.5 font-semibold text-slate-700">
+                                            - Pieza principal
+                                        </code>
+                                    </li>
+                                    <li>
+                                        <code class="rounded bg-slate-100 px-1 py-0.5 font-semibold text-slate-700">
+                                            - Accesorios
+                                        </code>
+                                    </li>
+                                </ul>
+                                <p>Etiquetas disponibles:</p>
+                                <ul class="list-inside list-disc space-y-1">
+                                    <li>Contenido incluido</li>
+                                    <li>Indicaciones</li>
+                                    <li>Instalación</li>
+                                    <li>Precauciones</li>
+                                    <li>Garantía</li>
+                                    <li>Compatibilidad</li>
+                                </ul>
+                            </div>
                         </div>
                     </section>
 

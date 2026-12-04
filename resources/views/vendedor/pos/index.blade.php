@@ -17,14 +17,6 @@
             </div>
         @endif
 
-        @if ($comprobante)
-            @include('vendedor.pos.partials.comprobante', [
-                'comprobante' => $comprobante,
-                'detallesComprobante' => $detallesComprobante,
-                'mostrarAcciones' => true,
-            ])
-        @endif
-
         <div class="pos-workspace">
             <section class="pos-catalog-panel" aria-label="Catálogo rápido POS">
                 <form method="GET" action="{{ route('vendedor.pos.index') }}" class="pos-search-row">
@@ -109,20 +101,28 @@
                     <label for="pos-cliente">Código de Cliente (opcional)</label>
                     <div class="pos-client-input">
                         <img src="{{ asset('images/iconos/cliente.svg') }}" alt="">
+                        <span class="pos-client-prefix" aria-hidden="true">CLI-</span>
                         <input
                             id="pos-cliente"
                             name="codigo_cliente"
-                            value="{{ $cliente }}"
-                            placeholder="CLI-000124"
+                            value="{{ $cliente ? preg_replace('/^CLI-/i', '', $cliente) : '' }}"
+                            placeholder="000124"
+                            inputmode="numeric"
+                            pattern="[0-9]{6,16}"
+                            maxlength="16"
                             autocomplete="off"
+                            aria-describedby="pos-cliente-ayuda"
                         >
                         <button type="submit" aria-label="Asociar cliente">
                             <img src="{{ asset('images/iconos/buscar-pos.svg') }}" alt="">
                         </button>
                     </div>
+                    <p id="pos-cliente-ayuda" class="sr-only">
+                        Escribe los números que aparecen después de CLI- en el código del cliente.
+                    </p>
                     <p id="pos-cliente-estado" class="pos-client-status" role="status" aria-live="polite">
                         @if ($cliente)
-                            {{ $cliente }}
+                            {{ $clienteNombre ?? 'Cliente asociado' }}
                             <button
                                 type="button"
                                 data-pos-remove-client
@@ -204,12 +204,26 @@
                         <button
                             type="submit"
                             @disabled($lineas === [])
-                            class="pos-register-sale"
+                            class="pos-register-sale pos-register-sale-trigger"
                         >
                             <img src="{{ asset('images/iconos/cobrar.svg') }}" alt="">
                             Registrar venta
                         </button>
                     </form>
+                    <details class="pos-sale-review-fallback no-js-only">
+                        <summary>Revisar venta antes de confirmar</summary>
+                        <div class="pos-sale-review-fallback-content">
+                            @include('vendedor.pos.partials.revision-venta', ['idPrefijo' => 'fallback'])
+                        </div>
+                        <button
+                            type="submit"
+                            form="pos-venta-form"
+                            @disabled($lineas === [])
+                            class="pos-primary-button"
+                        >
+                            Confirmar venta
+                        </button>
+                    </details>
                 </div>
 
                 <form
@@ -251,33 +265,83 @@
             </section>
         </div>
 
-        <div id="pos-qr-overlay" class="pos-dialog-overlay" hidden>
-            <section
-                class="pos-dialog pos-dialog--qr"
+        <div
+            id="pos-sale-review-overlay"
+            class="pos-sale-review-overlay"
+            data-pos-sale-review-overlay
+            hidden
+        >
+            <button
+                type="button"
+                class="pos-sale-review-backdrop"
+                aria-label="Cerrar revisión de venta"
+                data-pos-sale-review-close
+            ></button>
+            <aside
+                class="pos-sale-review-panel"
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="pos-qr-title"
+                aria-labelledby="pos-sale-review-title"
+                tabindex="-1"
             >
-                <h2 id="pos-qr-title">Confirmar pago QR presencial</h2>
-                <div class="pos-qr-received">
-                    <p>Total recibido: <strong data-pos-qr-total>{{ $totalTexto }}</strong></p>
-                    <label>
-                        <input id="pos-qr-confirmed" type="checkbox">
-                        <span>Confirmo que el pago QR fue recibido.</span>
-                    </label>
-                </div>
-                <p class="pos-qr-explanation">
-                    El pago se realiza con el QR físico del local y se verifica manualmente por el vendedor.
-                </p>
-                <div class="pos-dialog-actions">
-                    <button type="button" data-pos-qr-close class="pos-secondary-button">
-                        Volver al ticket
+                <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+                    <div>
+                        <h2 id="pos-sale-review-title" class="text-lg font-bold text-slate-900">
+                            Detalle de venta
+                        </h2>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Revisa los datos antes de confirmar la operación presencial.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded p-1 text-lg font-semibold leading-none text-slate-500 hover:bg-slate-100 focus:outline-2 focus:outline-blue-600"
+                        aria-label="Cerrar detalle de venta"
+                        data-pos-sale-review-focus
+                        data-pos-sale-review-close
+                    >
+                        ×
                     </button>
-                    <button type="button" data-pos-qr-confirm class="pos-primary-button">
+                </div>
+
+                <div class="min-h-0 flex-1 overflow-y-auto" data-pos-sale-review-content>
+                    @include('vendedor.pos.partials.revision-venta', ['idPrefijo' => 'modal'])
+                </div>
+
+                <p
+                    class="mt-2 text-sm text-red-700"
+                    role="alert"
+                    data-pos-sale-review-error
+                    hidden
+                ></p>
+                <label
+                    class="pos-review-qr-confirmation"
+                    data-pos-review-qr-confirmation
+                    hidden
+                >
+                    <input type="checkbox" data-pos-review-qr-confirmed>
+                    <span>Confirmo que recibí el pago QR presencial por el total indicado.</span>
+                </label>
+                <div class="mt-4 flex gap-2 border-t border-slate-200 pt-3">
+                    <button
+                        type="button"
+                        class="pos-secondary-button flex-1"
+                        data-pos-sale-review-close
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        type="button"
+                        class="pos-primary-button flex-1"
+                        data-pos-sale-confirm
+                    >
                         Confirmar venta
                     </button>
                 </div>
-            </section>
+                <p class="mt-2 text-center text-xs text-slate-500">
+                    La venta se registrará solo al confirmar.
+                </p>
+            </aside>
         </div>
     </div>
 @endsection

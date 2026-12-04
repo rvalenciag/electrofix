@@ -99,7 +99,6 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
     const estadoVisual = seccion.querySelector('[data-pago-estado]');
     const estadoTexto = seccion.querySelector('[data-pago-tiempo]');
     const ayuda = seccion.querySelector('[data-pago-ayuda]');
-    const acciones = seccion.querySelector('[data-pago-acciones]');
     const vencimiento = Date.parse(seccion.dataset.vencimiento);
     let diferenciaServidor = Date.parse(seccion.dataset.servidor) - Date.now();
     let terminado = false;
@@ -155,7 +154,7 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
         actualizarVistaEspera(espera);
         if (textoMensaje) {
             textoMensaje.textContent = segundos === 0
-                ? 'Esperando confirmación del servidor'
+                ? 'Verificando el estado final del pago'
                 : espera
                     ? `Esperando confirmación · hasta ${tiempo}`
                     : `Pago pendiente · ${tiempo} para pagar`;
@@ -177,10 +176,7 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
             if (Number.isFinite(horaServidor)) diferenciaServidor = horaServidor - Date.now();
             if (estado.compra !== 'PENDIENTE_PAGO' || estado.pago !== 'PENDIENTE') {
                 terminado = true;
-                if (acciones) acciones.hidden = true;
-                if (textoMensaje) textoMensaje.textContent = estado.pago === 'CONFIRMADO'
-                    ? 'Simulación confirmada. No se realizó ningún cobro real. Actualiza para ver el comprobante.'
-                    : 'El pago ya no está pendiente. Actualiza para consultar el resultado del pedido.';
+                window.location.reload();
             }
         } catch {
             // La página conserva el enlace para consultar el estado manualmente.

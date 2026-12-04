@@ -72,9 +72,11 @@ class PosController extends Controller
 
             return response()->json([
                 'ticket' => view('vendedor.pos.partials.ticket', $pantalla)->render(),
+                'revisionVenta' => view('vendedor.pos.partials.revision-venta', $pantalla)->render(),
                 'total' => $pantalla['totalTexto'],
                 'revision' => $pantalla['revision'],
                 'nonce' => (string) Str::uuid(),
+                'clienteNombre' => $pantalla['clienteNombre'],
             ]);
         }
 
@@ -89,21 +91,22 @@ class PosController extends Controller
         RegistrarVentaPosRequest $request,
         PosService $pos,
     ): RedirectResponse|JsonResponse {
-        $compraId = $pos->registrarVenta(
+        $pos->registrarVenta(
             $request->user(),
             $request->validated(),
         );
+        $mensaje = 'Venta confirmada y registrada correctamente.';
+        $request->session()->flash('status', $mensaje);
 
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
                 'redirect' => route('vendedor.pos.index'),
+                'message' => $mensaje,
             ]);
         }
 
-        return redirect()
-            ->route('vendedor.pos.index')
-            ->with('vendedor.pos.comprobante', $compraId);
+        return redirect()->route('vendedor.pos.index');
     }
 
     public function nuevaVenta(Request $request, PosService $pos): RedirectResponse
