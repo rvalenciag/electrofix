@@ -152,11 +152,16 @@ class BitacoraTest extends TestCase
             'id_usuario' => $administrador->id,
         ]);
 
-        $this->actingAs($administrador)
+        $respuesta = $this->actingAs($administrador)
             ->get(route('admin.bitacora.index', ['usuario' => 'sistema']))
             ->assertOk()
             ->assertSee('Sistema')
             ->assertSee('Vencimiento procesado automáticamente.');
+
+        $this->assertMatchesRegularExpression(
+            '/<td class="px-3 py-2">\s*<span[^>]*>\s*Sistema\s*<\/span>\s*<\/td>/',
+            $respuesta->getContent(),
+        );
     }
 
     private function crearUsuario(string $rol, int $estado = 1): Usuario

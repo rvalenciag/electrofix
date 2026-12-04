@@ -160,7 +160,7 @@
                                 </td>
                                 <td class="px-3 py-2">
                                     <span class="inline-flex min-w-[78px] justify-center rounded-full bg-blue-50 px-3 py-1 text-[10px] font-semibold text-blue-700">
-                                        {{ $registro->id_usuario !== null ? 'Usuario' : ($usuarioEtiqueta === 'Sistema' ? 'Sistema' : 'No identificado') }}
+                                        {{ $usuarioEtiqueta === 'Sistema' ? 'Sistema' : ($registro->id_usuario !== null ? 'Usuario' : 'No identificado') }}
                                     </span>
                                 </td>
                                 <td class="px-3 py-2 text-right">
