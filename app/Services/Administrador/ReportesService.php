@@ -332,7 +332,7 @@ class ReportesService
             ->selectRaw('COUNT(pago.id)::integer AS transacciones')
             ->first();
         $porMetodo = (clone $ingresos)
-            ->selectRaw("CASE WHEN pago.metodo_pago = 'QR' AND origen.id_vendedor IS NULL THEN 'QR web' WHEN pago.metodo_pago = 'QR' THEN 'QR presencial' ELSE 'Efectivo' END AS nombre")
+            ->selectRaw($this->clasificacionMetodoPagoSql().' AS nombre')
             ->selectRaw('SUM(pago.monto) AS importe')
             ->groupBy('nombre')
             ->get()
@@ -417,6 +417,7 @@ class ReportesService
                 'pago.id_cambio_producto',
             ])
             ->selectRaw("COALESCE(to_jsonb(origen)->>'codigo_compra', 'PED-' || origen.id::text) AS codigo_pedido")
+            ->selectRaw($this->clasificacionMetodoPagoSql().' AS metodo_pago_clasificado')
             ->orderByDesc('pago.fecha_hora_confirmacion')
             ->orderByDesc('pago.id');
 
@@ -457,6 +458,9 @@ class ReportesService
             ->addSelect(DB::raw(
                 "COALESCE(to_jsonb(origen)->>'codigo_compra', 'PED-' || origen.id::text) AS codigo_pedido",
             ))
+            ->addSelect(DB::raw(
+                $this->clasificacionMetodoPagoSql().' AS metodo_pago_clasificado',
+            ))
             ->get();
 
         return $filas->map(fn (object $pago): array => [
@@ -465,9 +469,7 @@ class ReportesService
             $pago->codigo_pedido,
             $pago->id_vendedor === null ? 'Web' : 'POS',
             $pago->id_cambio_producto === null ? 'Compra' : 'Cambio de producto',
-            $pago->metodo_pago === 'QR'
-                ? ($pago->id_vendedor === null ? 'QR web' : 'QR presencial')
-                : 'Efectivo',
+            $pago->metodo_pago_clasificado,
             trim(($pago->nombres ?? '').' '.($pago->apellidos ?? '')) ?: 'Sin asociar',
             $this->dinero($pago->monto),
             'Confirmado',
@@ -959,6 +961,26 @@ class ReportesService
             })
             ->where('pago.estado', 'CONFIRMADO')
             ->whereRaw('((pago.id_compra IS NOT NULL) OR (pago.id_cambio_producto IS NOT NULL))');
+    }
+
+    private function clasificacionMetodoPagoSql(): string
+    {
+        return <<<'SQL'
+            CASE
+                WHEN pago.metodo_pago <> 'QR' THEN 'Efectivo'
+                WHEN pago.id_cambio_producto IS NOT NULL
+                    OR origen.id_vendedor IS NOT NULL
+                    OR EXISTS (
+                        SELECT 1
+                        FROM bitacora AS bitacora_saldo_presencial
+                        WHERE bitacora_saldo_presencial.id_compra = pago.id_compra
+                          AND bitacora_saldo_presencial.accion = 'SALDO_RESERVA_COBRADO_PRESENCIAL'
+                          AND bitacora_saldo_presencial.fecha_hora = pago.fecha_hora
+                    )
+                    THEN 'QR presencial'
+                ELSE 'QR web'
+            END
+            SQL;
     }
 
     private function filasResumen(array $filtros): array

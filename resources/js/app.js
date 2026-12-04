@@ -99,6 +99,8 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
     const estadoVisual = seccion.querySelector('[data-pago-estado]');
     const estadoTexto = seccion.querySelector('[data-pago-tiempo]');
     const ayuda = seccion.querySelector('[data-pago-ayuda]');
+    const cancelar = seccion.querySelector('[data-pago-cancelar]');
+    const cancelarAyuda = seccion.querySelector('[data-pago-cancelar-ayuda]');
     const vencimiento = Date.parse(seccion.dataset.vencimiento);
     let diferenciaServidor = Date.parse(seccion.dataset.servidor) - Date.now();
     let terminado = false;
@@ -107,6 +109,8 @@ document.querySelectorAll('[data-pago-pendiente]').forEach((seccion) => {
     if (!mensaje || !Number.isFinite(vencimiento) || !Number.isFinite(diferenciaServidor)) return;
 
     const actualizarVistaEspera = (espera) => {
+        if (cancelar) cancelar.disabled = espera;
+        if (cancelarAyuda) cancelarAyuda.hidden = !espera;
         if (qr) qr.hidden = espera;
         if (qrCaption) qrCaption.hidden = espera;
         if (esperaVisual) esperaVisual.hidden = !espera;
@@ -879,6 +883,7 @@ document.querySelectorAll('[data-disponibilidad-conflicto]').forEach((dialogo) =
 });
 
 let colaCambiosCarrito = Promise.resolve();
+let temporizadorConfirmacionCarrito = null;
 
 function enviarCambioCarrito(form) {
     colaCambiosCarrito = colaCambiosCarrito
@@ -937,6 +942,7 @@ async function procesarCambioCarrito(form) {
             if (cantidad instanceof HTMLInputElement) cantidad.value = '1';
         }
         if (estado instanceof HTMLElement) estado.textContent = resultado.mensaje;
+        mostrarConfirmacionCarrito(form, resultado.mensaje);
     } catch (error) {
         const mensaje = error instanceof Error
             ? error.message
@@ -949,6 +955,25 @@ async function procesarCambioCarrito(form) {
         botones.forEach((elemento) => { elemento.disabled = false; });
         contenedor?.setAttribute('aria-busy', 'false');
     }
+}
+
+function mostrarConfirmacionCarrito(form, mensaje) {
+    if (!form.matches('[data-carrito-agregar]')) return;
+
+    const confirmacion = document.querySelector('[data-carrito-confirmacion]');
+    if (!(confirmacion instanceof HTMLElement)) return;
+
+    if (temporizadorConfirmacionCarrito !== null) {
+        window.clearTimeout(temporizadorConfirmacionCarrito);
+    }
+
+    confirmacion.textContent = mensaje || 'Producto agregado al carrito.';
+    confirmacion.hidden = false;
+    temporizadorConfirmacionCarrito = window.setTimeout(() => {
+        confirmacion.hidden = true;
+        confirmacion.textContent = '';
+        temporizadorConfirmacionCarrito = null;
+    }, 3200);
 }
 
 function mostrarErrorCarrito(form, mensaje) {

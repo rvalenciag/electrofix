@@ -274,6 +274,13 @@
                                 @endif
                             </div>
                         </div>
+                        <p
+                            class="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
+                            role="status"
+                            aria-live="polite"
+                            data-carrito-confirmacion
+                            hidden
+                        ></p>
                         <p id="carrito-no-disponible" class="mt-2 text-xs text-slate-600">
                             La disponibilidad de pedidos con pago pendiente se verificará al continuar la compra.
                         </p>

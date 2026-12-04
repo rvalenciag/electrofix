@@ -427,6 +427,11 @@ class CheckoutService
                     'pago' => 'El pedido ya no se puede cancelar desde este estado.',
                 ]);
             }
+            if (now()->greaterThanOrEqualTo(Carbon::parse($pago->fecha_vencimiento_qr))) {
+                throw ValidationException::withMessages([
+                    'pago' => 'El pedido ya no se puede cancelar porque comenzó la espera adicional de confirmación.',
+                ]);
+            }
 
             DB::table('pago')->where('id', $pago->id)->update(['estado' => 'EXPIRADO']);
             DB::table('compra')->where('id', $compraId)->update([

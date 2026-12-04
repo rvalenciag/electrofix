@@ -77,7 +77,7 @@
                         <td>{{ $pago->codigo_pedido }}</td>
                         <td>{{ $pago->id_vendedor === null ? 'Web' : 'POS' }}</td>
                         <td>{{ $pago->id_cambio_producto === null ? 'Compra' : 'Cambio' }}</td>
-                        <td>{{ $pago->metodo_pago === 'QR' ? ($pago->id_vendedor === null ? 'QR web' : 'QR presencial') : 'Efectivo' }}</td>
+                        <td>{{ $pago->metodo_pago_clasificado }}</td>
                         <td>{{ trim(($pago->nombres ?? '').' '.($pago->apellidos ?? '')) ?: 'Sin asociar' }}</td>
                         <td class="text-right font-semibold">Bs {{ number_format((float) $pago->monto, 2, ',', '.') }}</td>
                         <td><span class="reportes-badge reportes-badge-verde">Confirmado</span></td>

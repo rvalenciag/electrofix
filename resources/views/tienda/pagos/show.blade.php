@@ -344,11 +344,24 @@
                                 @csrf
                                 <button
                                     type="submit"
-                                    class="min-h-10 rounded-lg border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
+                                    data-pago-cancelar
+                                    @disabled($esperaAdicional)
+                                    aria-describedby="pago-cancelar-ayuda"
+                                    class="min-h-10 rounded-lg border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:hover:bg-slate-100"
                                 >
                                     Cancelar pedido
                                 </button>
                             </form>
+                            <p
+                                id="pago-cancelar-ayuda"
+                                data-pago-cancelar-ayuda
+                                @unless ($esperaAdicional)
+                                    hidden
+                                @endunless
+                                class="basis-full text-right text-[11px] text-slate-500"
+                            >
+                                Al comenzar la espera adicional ya no puedes cancelar el pedido.
+                            </p>
                         @endif
                     </div>
                 @endif

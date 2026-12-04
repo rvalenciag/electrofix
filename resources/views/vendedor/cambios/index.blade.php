@@ -840,8 +840,10 @@
                                         @foreach ($cambios as $indice => $cambio)
                                             <li class="flex flex-wrap justify-between gap-3 py-2 text-xs">
                                                 <span class="font-medium text-slate-900">
-                                                    #{{ $indice + 1 }} · {{ $cambio['original']->variante_nombre }}
-                                                    → {{ $cambio['reemplazo']->nombre }}
+                                                    #{{ $indice + 1 }} · {{ $cambio['original']->producto_nombre }}
+                                                    ({{ $cambio['original']->variante_nombre }})
+                                                    → {{ $cambio['reemplazo']->producto_nombre }}
+                                                    ({{ $cambio['reemplazo']->nombre }})
                                                 </span>
                                                 <span class="font-semibold text-slate-900">
                                                     Bs {{ number_format($cambio['diferencia_centavos'] / 100, 2, ',', '.') }}
@@ -972,8 +974,10 @@
                             @if ($cambio['diferencia_centavos'] > 0)
                                 <li class="flex justify-between gap-3 text-[11px]">
                                     <span>
-                                        Cambio #{{ $indice + 1 }} · {{ $cambio['original']->variante_nombre }}
-                                        → {{ $cambio['reemplazo']->nombre }}
+                                        Cambio #{{ $indice + 1 }} · {{ $cambio['original']->producto_nombre }}
+                                        ({{ $cambio['original']->variante_nombre }})
+                                        → {{ $cambio['reemplazo']->producto_nombre }}
+                                        ({{ $cambio['reemplazo']->nombre }})
                                     </span>
                                     <strong class="shrink-0">
                                         Bs {{ number_format($cambio['diferencia_centavos'] / 100, 2, ',', '.') }}
