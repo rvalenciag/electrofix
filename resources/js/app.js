@@ -829,6 +829,55 @@ document.querySelectorAll('[data-carrito-error-dialog]').forEach((dialog) => {
     });
 });
 
+window.mostrarModalDisponibilidad = (conflictos) => {
+    const dialogo = document.querySelector('[data-disponibilidad-conflicto]');
+    const lista = dialogo?.querySelector('[data-disponibilidad-conflicto-lista]');
+    const plantilla = dialogo?.querySelector('[data-disponibilidad-conflicto-plantilla]');
+
+    if (!(dialogo instanceof HTMLDialogElement)
+        || !(lista instanceof HTMLElement)
+        || !(plantilla instanceof HTMLTemplateElement)) return;
+
+    lista.replaceChildren();
+    conflictos.forEach((conflicto) => {
+        const fragmento = plantilla.content.cloneNode(true);
+        const producto = fragmento.querySelector('[data-conflicto-producto]');
+        const solicitadas = fragmento.querySelector('[data-conflicto-solicitadas]');
+
+        if (producto instanceof HTMLElement) {
+            producto.textContent = `${conflicto.producto} — ${conflicto.variante}`;
+        }
+        if (solicitadas instanceof HTMLElement) {
+            solicitadas.textContent = String(conflicto.solicitadas);
+        }
+        lista.append(fragmento);
+    });
+
+    if (!dialogo.open) dialogo.showModal();
+};
+
+document.querySelectorAll('[data-disponibilidad-conflicto]').forEach((dialogo) => {
+    if (!(dialogo instanceof HTMLDialogElement)) return;
+
+    dialogo.addEventListener('click', (event) => {
+        if (event.target === dialogo) dialogo.close();
+
+        if (event.target instanceof Element
+            && event.target.closest('[data-disponibilidad-conflicto-cerrar]')) {
+            dialogo.close();
+        }
+    });
+
+    try {
+        const conflictos = JSON.parse(dialogo.dataset.conflictosIniciales || '[]');
+        if (Array.isArray(conflictos) && conflictos.length > 0) {
+            window.mostrarModalDisponibilidad(conflictos);
+        }
+    } catch {
+        // Una carga de conflicto inválida no debe bloquear la página.
+    }
+});
+
 let colaCambiosCarrito = Promise.resolve();
 
 function enviarCambioCarrito(form) {
@@ -990,16 +1039,12 @@ function aplicarCarrito(carrito) {
             const disponibilidad = item.querySelector('[data-linea-mensaje]');
             if (disponibilidad instanceof HTMLElement) {
                 disponibilidad.textContent = linea.estado === 'disponible'
-                    ? `●  ${linea.disponibles} disponibles`
-                    : linea.estado === 'revision'
-                        ? 'Disponibilidad en revisión'
-                        : `●  ${linea.disponibles} disponibles ahora`;
+                    ? `●  ${linea.disponibles} en total`
+                    : 'Sin existencias';
                 disponibilidad.classList.toggle('bg-emerald-100', linea.estado === 'disponible');
                 disponibilidad.classList.toggle('text-emerald-800', linea.estado === 'disponible');
-                disponibilidad.classList.toggle('bg-amber-100', linea.estado === 'revision');
-                disponibilidad.classList.toggle('text-amber-900', linea.estado === 'revision');
-                disponibilidad.classList.toggle('bg-red-100', linea.estado === 'insuficiente' || linea.estado === 'inactiva');
-                disponibilidad.classList.toggle('text-red-800', linea.estado === 'insuficiente' || linea.estado === 'inactiva');
+                disponibilidad.classList.toggle('bg-red-100', linea.estado === 'agotado' || linea.estado === 'inactiva');
+                disponibilidad.classList.toggle('text-red-800', linea.estado === 'agotado' || linea.estado === 'inactiva');
             }
 
             const detalle = item.querySelector('[data-linea-detalle]');

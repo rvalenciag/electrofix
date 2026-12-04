@@ -12,13 +12,11 @@
         default => null,
     };
     $imagen = \App\Support\ImagenProducto::url($variante->imagen_url) ?: $imagenDeDiseno;
-    $estadoStock = $variante->qr_inicial_vencido
-        ? 'revision'
-        : ((int) $variante->unidades_disponibles < 1
+    $estadoStock = (int) $variante->stock < 1
             ? 'agotado'
-            : ((int) $variante->unidades_disponibles <= (int) $variante->stock_minimo
+            : ((int) $variante->stock <= (int) $variante->stock_minimo
                 ? 'poco'
-                : 'disponible'));
+                : 'disponible');
 @endphp
 
 <article class="pos-product-card">
@@ -42,15 +40,10 @@
             'pos-product-stock--available' => $estadoStock === 'disponible',
             'pos-product-stock--low' => $estadoStock === 'poco',
             'pos-product-stock--empty' => $estadoStock === 'agotado',
-            'pos-product-stock--review' => $estadoStock === 'revision',
         ])
     >
-        @if ($estadoStock === 'revision')
-            Disponibilidad en revisión
-        @else
-            ● {{ $variante->unidades_disponibles }}
-            {{ $variante->unidades_disponibles === 1 ? 'disponible' : 'disponibles' }}
-        @endif
+        ● {{ $variante->stock }}
+        {{ (int) $variante->stock === 1 ? 'unidad en total' : 'unidades en total' }}
     </p>
     <div class="pos-product-footer">
         <p class="pos-product-price">
@@ -63,7 +56,7 @@
             <input type="hidden" name="cantidad" value="1">
             <button
                 type="submit"
-                @disabled($estadoStock === 'agotado' || $estadoStock === 'revision')
+                @disabled($estadoStock === 'agotado')
                 class="pos-product-add"
                 aria-label="Agregar {{ $variante->producto_nombre }} al ticket"
             >

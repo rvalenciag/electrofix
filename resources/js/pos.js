@@ -13,7 +13,6 @@ const estadoCliente = document.getElementById('pos-cliente-estado');
 const clienteForm = document.getElementById('pos-cliente-form');
 const metodoForm = document.getElementById('pos-metodo-form');
 const ventaForm = document.getElementById('pos-venta-form');
-const stockOverlay = document.getElementById('pos-stock-overlay');
 const saleReviewOverlay = document.getElementById('pos-sale-review-overlay');
 const saleReviewContent = document.querySelector('[data-pos-sale-review-content]');
 const saleReviewError = document.querySelector('[data-pos-sale-review-error]');
@@ -110,37 +109,7 @@ if (productos && paginacion && ticket && busqueda && categoria) {
         restaurarFocoModal = null;
     };
 
-    const mostrarDisponibilidadInsuficiente = (mensaje, formulario = null) => {
-        const tarjeta = formulario?.closest('.pos-product-card');
-        const linea = formulario?.closest('.pos-ticket-line');
-        const nombre = tarjeta?.querySelector('h3')?.textContent?.trim()
-            || linea?.querySelector('.pos-ticket-name')?.textContent?.trim()
-            || 'Artículo del ticket';
-        const detalle = tarjeta?.querySelector('.pos-product-detail')?.textContent?.trim()
-            || linea?.querySelector('.pos-ticket-detail')?.textContent?.trim();
-        const solicitud = formulario?.querySelector('[name="cantidad"]')?.value || '1';
-        const disponible = mensaje.match(/(?:quedan|disponibles?\s*:?)\s*(\d+)/i)?.[1]
-            || mensaje.match(/hay\s*(\d+)\s*disponibles?/i)?.[1]
-            || 'Verificar';
-        const nombreProducto = document.getElementById('pos-stock-product');
-        const cantidades = document.getElementById('pos-stock-quantities');
-        const descripcion = document.getElementById('pos-stock-description');
-
-        if (nombreProducto) nombreProducto.textContent = detalle
-            ? `${nombre} — ${detalle}`
-            : nombre;
-        if (cantidades) cantidades.textContent = `Solicitadas: ${solicitud} · Disponibles: ${disponible}`;
-        if (descripcion) {
-            descripcion.textContent = mensaje || 'No hay unidades disponibles para completar el ticket.';
-        }
-        abrirModal(stockOverlay);
-    };
-
     const manejarErrorTicket = (mensaje, formulario) => {
-        if (/stock|disponib|conciliar|revisi[oó]n/i.test(mensaje)) {
-            mostrarDisponibilidadInsuficiente(mensaje, formulario);
-            return;
-        }
         if (formulario === clienteForm && estadoCliente) {
             estadoCliente.textContent = mensaje;
             estadoCliente.classList.add('pos-client-status--error');
@@ -336,15 +305,6 @@ if (productos && paginacion && ticket && busqueda && categoria) {
             return;
         }
 
-        if (event.target.closest('[data-pos-stock-close]')) {
-            cerrarModal(stockOverlay);
-            return;
-        }
-        if (event.target.closest('[data-pos-stock-refresh]')) {
-            cerrarModal(stockOverlay);
-            cargarProductos();
-            return;
-        }
         if (event.target.closest('[data-pos-sale-review-close]')) {
             cerrarModal(saleReviewOverlay);
             return;
@@ -393,7 +353,6 @@ if (productos && paginacion && ticket && busqueda && categoria) {
 
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
-        if (stockOverlay && !stockOverlay.hidden) cerrarModal(stockOverlay);
         if (saleReviewOverlay && !saleReviewOverlay.hidden) cerrarModal(saleReviewOverlay);
     });
 
@@ -432,12 +391,27 @@ if (productos && paginacion && ticket && busqueda && categoria) {
             });
             const resultado = await respuesta.json();
             if (!respuesta.ok || !resultado.ok) {
+                if (Array.isArray(resultado.conflictos)
+                    && typeof window.mostrarModalDisponibilidad === 'function') {
+                    window.mostrarModalDisponibilidad(resultado.conflictos);
+                    const nonce = ventaForm.querySelector('[name="nonce"]');
+                    if (nonce instanceof HTMLInputElement && resultado.nonce) {
+                        nonce.value = resultado.nonce;
+                    }
+                    envioVentaEnCurso = false;
+                    if (pagoConfirmado instanceof HTMLInputElement) {
+                        pagoConfirmado.checked = false;
+                    }
+                    if (boton instanceof HTMLButtonElement) {
+                        boton.disabled = false;
+                        boton.textContent = 'Registrar venta';
+                    }
+                    return;
+                }
                 const mensaje = Object.values(resultado.errors || {}).flat()[0]
                     || resultado.message
                     || 'No se pudo confirmar la venta.';
-                if (/stock|disponib|conciliar|revisi[oó]n/i.test(mensaje)) {
-                    mostrarDisponibilidadInsuficiente(mensaje);
-                } else if (saleReviewError instanceof HTMLElement) {
+                if (saleReviewError instanceof HTMLElement) {
                     abrirRevisionVenta();
                     saleReviewError.textContent = mensaje;
                     saleReviewError.hidden = false;

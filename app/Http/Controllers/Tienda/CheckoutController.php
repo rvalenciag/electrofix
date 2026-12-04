@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tienda;
 
 use App\Http\Controllers\Controller;
+use App\Exceptions\DisponibilidadInsuficienteException;
 use App\Http\Requests\Tienda\IniciarCheckoutRequest;
 use App\Services\Compras\CheckoutService;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +22,11 @@ class CheckoutController extends Controller
             return redirect()->route('tienda.carrito.index')
                 ->withErrors(['carrito' => 'Agrega productos antes de continuar con la compra.']);
         }
+        if ($resumen['conflictos'] !== []) {
+            return redirect()
+                ->route('tienda.carrito.index')
+                ->with('conflictosDisponibilidad', $resumen['conflictos']);
+        }
         $this->checkout->guardarRevision($request, $resumen);
 
         return view('tienda.checkout.index', [
@@ -32,7 +38,13 @@ class CheckoutController extends Controller
 
     public function store(IniciarCheckoutRequest $request): RedirectResponse
     {
-        $compraId = $this->checkout->iniciar($request, $request->validated());
+        try {
+            $compraId = $this->checkout->iniciar($request, $request->validated());
+        } catch (DisponibilidadInsuficienteException $exception) {
+            return redirect()
+                ->route('tienda.carrito.index')
+                ->with('conflictosDisponibilidad', $exception->conflictos);
+        }
 
         return redirect()->route('tienda.carrito.pagos.show', $compraId)
             ->with('estado', 'Pedido preparado. El QR es de prueba y la confirmación es simulada; no se realiza un cobro real.');

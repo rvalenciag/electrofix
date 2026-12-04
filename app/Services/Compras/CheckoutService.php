@@ -65,6 +65,7 @@ class CheckoutService
             'items' => $items,
             'total_centavos' => $total,
             'total_texto' => $this->formato($total),
+            'conflictos' => $this->inventario->conflictosDisponibilidad($lineas),
         ];
     }
 
@@ -145,6 +146,7 @@ class CheckoutService
                 ->keyBy('id');
             $totalCentavos = 0;
             $capturas = [];
+            $conflictos = [];
 
             foreach ($ids as $id) {
                 $variante = $actuales->get($id);
@@ -152,12 +154,19 @@ class CheckoutService
 
                 if (! $variante
                     || $variante->estado !== 'ACTIVO'
-                    || $variante->producto?->estado !== 'ACTIVO'
-                    || (bool) $variante->qr_inicial_vencido
-                    || (int) $variante->unidades_disponibles < $cantidad) {
+                    || $variante->producto?->estado !== 'ACTIVO') {
                     throw ValidationException::withMessages([
-                        'carrito' => 'La disponibilidad cambió. Revisa las cantidades antes de continuar.',
+                        'carrito' => 'Uno o más productos ya no están disponibles. Revisa el carrito.',
                     ]);
+                }
+
+                if ((int) $variante->unidades_disponibles < $cantidad) {
+                    $conflictos[] = [
+                        'producto' => $variante->producto->nombre,
+                        'variante' => $variante->nombre,
+                        'solicitadas' => $cantidad,
+                        'disponibles' => max(0, (int) $variante->unidades_disponibles),
+                    ];
                 }
 
                 $precioCentavos = $this->centavos((string) $variante->precio);
@@ -171,6 +180,10 @@ class CheckoutService
                     ]);
                 }
                 $totalCentavos += $precioCentavos * $cantidad;
+            }
+
+            if ($conflictos !== []) {
+                throw new \App\Exceptions\DisponibilidadInsuficienteException($conflictos);
             }
 
             $anticipoCentavos = $datos['modalidad_compra'] === 'RESERVA'

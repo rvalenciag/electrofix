@@ -98,7 +98,6 @@
                         @foreach ($carrito['items'] as $item)
                             @php
                                 $estadoDisponible = $item['estado'] === 'disponible';
-                                $estadoRevision = $item['estado'] === 'revision';
                             @endphp
                             <article
                                 class="grid min-h-[124px] grid-cols-[88px_minmax(0,1fr)] gap-x-3 rounded-[10px] border border-slate-300 p-2 sm:grid-cols-[125px_minmax(0,1fr)_139px_100px_34px] sm:gap-x-3"
@@ -130,15 +129,13 @@
                                     </p>
                                     <span
                                         class="mt-3 inline-flex min-h-[27px] max-w-full items-center rounded-full px-3 text-[11px] font-medium
-                                            {{ $estadoDisponible ? 'bg-emerald-100 text-emerald-800' : ($estadoRevision ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800') }}"
+                                            {{ $estadoDisponible ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }}"
                                         data-linea-mensaje
                                     >
                                         @if ($estadoDisponible)
-                                            ●&nbsp; {{ $item['disponibles'] }} disponibles
-                                        @elseif ($estadoRevision)
-                                            Disponibilidad en revisión
+                                            ●&nbsp; {{ $item['disponibles'] }} en total
                                         @else
-                                            ●&nbsp; {{ $item['disponibles'] }} disponibles ahora
+                                            Sin existencias
                                         @endif
                                     </span>
                                     @if ($item['mensaje'])
@@ -353,4 +350,9 @@
             </section>
         </template>
     </div>
+    <x-ui.modal-disponibilidad
+        :conflictos="session('conflictosDisponibilidad', [])"
+        :volver-url="route('tienda.carrito.index')"
+        :revisar-url="route('tienda.carrito.index')"
+    />
 @endsection

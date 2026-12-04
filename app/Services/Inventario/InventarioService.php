@@ -344,6 +344,47 @@ class InventarioService
             ]);
     }
 
+    /**
+     * @param array<int, int> $cantidades Cantidades por ID de variante.
+     * @return array<int, array{
+     *     producto: string,
+     *     variante: string,
+     *     solicitadas: int,
+     *     disponibles: int
+     * }>
+     */
+    public function conflictosDisponibilidad(array $cantidades): array
+    {
+        if ($cantidades === []) {
+            return [];
+        }
+
+        $variantes = $this->consultaDisponibilidad()
+            ->with('producto')
+            ->whereIn('variante_producto.id', array_keys($cantidades))
+            ->get()
+            ->keyBy('id');
+        $conflictos = [];
+
+        foreach ($cantidades as $varianteId => $solicitadas) {
+            $variante = $variantes->get($varianteId);
+            $disponibles = max(0, (int) ($variante->unidades_disponibles ?? 0));
+
+            if ($variante && $disponibles >= $solicitadas) {
+                continue;
+            }
+
+            $conflictos[] = [
+                'producto' => $variante?->producto?->nombre ?? 'Producto no disponible',
+                'variante' => $variante?->nombre ?? 'Variante no disponible',
+                'solicitadas' => (int) $solicitadas,
+                'disponibles' => $disponibles,
+            ];
+        }
+
+        return $conflictos;
+    }
+
     private function consultaVariantes(): \Illuminate\Database\Eloquent\Builder
     {
         return $this->consultaDisponibilidad();
@@ -379,10 +420,6 @@ class InventarioService
             ->whereNull('compra.id_vendedor')
             ->where('compra.estado', 'PENDIENTE_PAGO')
             ->where('pago.estado', 'PENDIENTE')
-            ->whereNotNull('pago.fecha_vencimiento_qr')
-            ->whereRaw(
-                "pago.fecha_vencimiento_qr + INTERVAL '2 minutes' > CURRENT_TIMESTAMP",
-            )
             ->groupBy('detalle_compra.id_variante_producto')
             ->select('detalle_compra.id_variante_producto')
             ->selectRaw('SUM(detalle_compra.cantidad)::integer AS unidades');
@@ -397,10 +434,6 @@ class InventarioService
             ->whereNull('compra.id_vendedor')
             ->where('compra.estado', 'PENDIENTE_PAGO')
             ->where('pago.estado', 'PENDIENTE')
-            ->whereNotNull('pago.fecha_vencimiento_qr')
-            ->whereRaw(
-                "pago.fecha_vencimiento_qr + INTERVAL '2 minutes' > CURRENT_TIMESTAMP",
-            )
             ->sum('detalle_compra.cantidad');
     }
 

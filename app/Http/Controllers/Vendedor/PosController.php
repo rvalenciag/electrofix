@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Vendedor;
 
+use App\Exceptions\DisponibilidadInsuficienteException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vendedor\PosTicketRequest;
 use App\Http\Requests\Vendedor\RegistrarVentaPosRequest;
@@ -91,10 +92,25 @@ class PosController extends Controller
         RegistrarVentaPosRequest $request,
         PosService $pos,
     ): RedirectResponse|JsonResponse {
-        $pos->registrarVenta(
-            $request->user(),
-            $request->validated(),
-        );
+        try {
+            $pos->registrarVenta(
+                $request->user(),
+                $request->validated(),
+            );
+        } catch (DisponibilidadInsuficienteException $exception) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'conflictos' => $exception->conflictos,
+                    'nonce' => (string) Str::uuid(),
+                ], 409);
+            }
+
+            return redirect()
+                ->route('vendedor.pos.index')
+                ->with('conflictosDisponibilidad', $exception->conflictos);
+        }
+
         $mensaje = 'Venta confirmada y registrada correctamente.';
         $request->session()->flash('status', $mensaje);
 

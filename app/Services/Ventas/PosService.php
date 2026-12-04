@@ -2,6 +2,7 @@
 
 namespace App\Services\Ventas;
 
+use App\Exceptions\DisponibilidadInsuficienteException;
 use App\Support\ImagenProducto;
 use App\Models\Usuario;
 use App\Models\VarianteProducto;
@@ -161,15 +162,12 @@ class PosService
         if (! $variante) {
             throw ValidationException::withMessages(['variante_id' => 'La variante ya no está disponible.']);
         }
-        if ($variante->qr_inicial_vencido) {
-            throw ValidationException::withMessages(['cantidad' => 'La disponibilidad requiere conciliar un pago QR inicial vencido.']);
-        }
         if ($accion === 'agregar') {
             $cantidad = (int) ($ticket[$varianteId] ?? 0) + 1;
         }
-        if ($cantidad > (int) $variante->unidades_disponibles) {
+        if ((int) $variante->stock < 1) {
             throw ValidationException::withMessages([
-                'cantidad' => "Stock insuficiente: solicitadas {$cantidad}; disponibles {$variante->unidades_disponibles}.",
+                'cantidad' => 'La variante no tiene existencias.',
             ]);
         }
 
@@ -230,19 +228,20 @@ class PosService
 
             $total = 0;
             $lineasConfirmadas = [];
+            $conflictos = [];
             foreach ($ids as $id) {
                 $variante = $variantes->get($id);
                 $cantidad = $lineas[$id]['cantidad'];
                 if ($variante->estado !== 'ACTIVO' || $variante->producto_estado !== 'ACTIVO') {
                     throw ValidationException::withMessages(['ticket' => 'Un artículo dejó de estar activo. Revisa nuevamente el ticket.']);
                 }
-                if ($variante->qr_inicial_vencido) {
-                    throw ValidationException::withMessages(['ticket' => 'Un pago QR inicial vencido requiere conciliación antes de vender.']);
-                }
                 if ($cantidad > (int) $variante->unidades_disponibles) {
-                    throw ValidationException::withMessages([
-                        'ticket' => "Stock insuficiente para {$variante->nombre}; disponibles {$variante->unidades_disponibles} unidades. Revisa el ticket.",
-                    ]);
+                    $conflictos[] = [
+                        'producto' => $variante->producto_nombre,
+                        'variante' => $variante->nombre,
+                        'solicitadas' => $cantidad,
+                        'disponibles' => max(0, (int) $variante->unidades_disponibles),
+                    ];
                 }
                 $precioCentavos = $this->centavos($variante->precio);
                 if ($precioCentavos !== $lineas[$id]['precio_centavos']) {
@@ -250,6 +249,10 @@ class PosService
                 }
                 $total += $precioCentavos * $cantidad;
                 $lineasConfirmadas[$id] = ['cantidad' => $cantidad, 'precio' => $precioCentavos];
+            }
+
+            if ($conflictos !== []) {
+                throw new DisponibilidadInsuficienteException($conflictos);
             }
 
             $clienteActual = $cliente
@@ -371,8 +374,7 @@ class PosService
                 'precio' => $variante->precio,
                 'precio_centavos' => $precioCentavos,
                 'cantidad' => (int) $cantidad,
-                'disponible' => (int) $variante->unidades_disponibles,
-                'qr_vencido' => (bool) $variante->qr_inicial_vencido,
+                'stock' => (int) $variante->stock,
                 'calidad' => $variante->calidad,
                 'imagen' => ImagenProducto::url($variante->imagen_url),
             ];
@@ -392,8 +394,6 @@ class PosService
             'id' => $linea['id'],
             'cantidad' => $linea['cantidad'],
             'precio_centavos' => $linea['precio_centavos'],
-            'disponible' => $linea['disponible'],
-            'qr_vencido' => $linea['qr_vencido'],
         ], array_values($lineas));
         $revision = hash_hmac('sha256', json_encode([$datos, $cliente]), (string) config('app.key'));
         Session::put(self::REVISION, $revision);

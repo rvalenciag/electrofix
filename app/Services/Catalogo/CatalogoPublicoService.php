@@ -137,8 +137,7 @@ class CatalogoPublicoService
             ->orderBy('variante_producto.id')
             ->limit(30)
             ->get()
-            ->filter(fn ($variante) => (int) $variante->unidades_disponibles > 0
-                && ! $variante->qr_inicial_vencido)
+            ->filter(fn ($variante) => (int) $variante->stock > 0)
             ->unique('id_producto')
             ->take(3)
             ->map(fn ($variante) => [
@@ -212,38 +211,7 @@ class CatalogoPublicoService
             )
             ->when(
                 ($filtros['disponibles'] ?? false) === true,
-                fn (Builder $query) => $query
-                    ->whereRaw('variante_producto.stock - COALESCE(qr_comprometidos.unidades, 0) > 0')
-                    ->whereNotExists(function ($qrVencido): void {
-                        $qrVencido
-                            ->selectRaw('1')
-                            ->from('detalle_compra as detalle_qr_vencido')
-                            ->join(
-                                'compra as compra_qr_vencido',
-                                'compra_qr_vencido.id',
-                                '=',
-                                'detalle_qr_vencido.id_compra',
-                            )
-                            ->join('pago as pago_qr_vencido', function ($join): void {
-                                $join->on(
-                                    'pago_qr_vencido.id_compra',
-                                    '=',
-                                    'compra_qr_vencido.id',
-                                )
-                                    ->where('pago_qr_vencido.estado', 'PENDIENTE')
-                                    ->whereNotNull('pago_qr_vencido.fecha_vencimiento_qr');
-                            })
-                            ->whereColumn(
-                                'detalle_qr_vencido.id_variante_producto',
-                                'variante_producto.id',
-                            )
-                            ->whereNull('compra_qr_vencido.id_vendedor')
-                            ->where('compra_qr_vencido.estado', 'PENDIENTE_PAGO')
-                            ->whereRaw(
-                                "pago_qr_vencido.fecha_vencimiento_qr + INTERVAL '2 minutes' "
-                                .'<= CURRENT_TIMESTAMP',
-                            );
-                    }),
+                fn (Builder $query) => $query->where('variante_producto.stock', '>', 0),
             )
             ->when($buscar !== '', function (Builder $query) use ($buscar): void {
                 $patron = '%'.$buscar.'%';

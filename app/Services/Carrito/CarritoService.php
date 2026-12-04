@@ -34,15 +34,12 @@ class CarritoService
                 continue;
             }
 
-            $disponibilidadIncierta = (bool) $variante->qr_inicial_vencido;
-            $disponibles = (int) $variante->unidades_disponibles;
+            $stock = (int) $variante->stock;
             $activa = $variante->estado === 'ACTIVO'
                 && $variante->producto?->estado === 'ACTIVO';
             $estado = ! $activa
                 ? 'inactiva'
-                : ($disponibilidadIncierta
-                    ? 'revision'
-                    : ($disponibles < $cantidad ? 'insuficiente' : 'disponible'));
+                : ($stock < 1 ? 'agotado' : 'disponible');
             $precioCentavos = $this->aCentavos((string) $variante->precio);
             $subtotalCentavos = $precioCentavos * $cantidad;
             $totalCentavos += $subtotalCentavos;
@@ -60,12 +57,11 @@ class CarritoService
                 'subtotal' => $this->formatear($subtotalCentavos),
                 'precio_texto' => $this->formatearVista($precioCentavos),
                 'subtotal_texto' => $this->formatearVista($subtotalCentavos),
-                'disponibles' => max(0, $disponibles),
+                'disponibles' => max(0, $stock),
                 'estado' => $estado,
                 'mensaje' => match ($estado) {
                     'inactiva' => 'Esta variante ya no está disponible.',
-                    'revision' => 'Disponibilidad en revisión; no se puede confirmar ahora.',
-                    'insuficiente' => 'La disponibilidad actual no alcanza para esta cantidad.',
+                    'agotado' => 'Esta variante no tiene existencias.',
                     default => '',
                 },
             ];
@@ -129,23 +125,9 @@ class CarritoService
             ]);
         }
 
-        if ($variante->qr_inicial_vencido) {
-            throw ValidationException::withMessages([
-                'cantidad' => 'La disponibilidad está en revisión. Inténtalo nuevamente más tarde.',
-            ]);
-        }
-
-        $disponibles = (int) $variante->unidades_disponibles;
-
-        if ($disponibles <= 0) {
+        if ((int) $variante->stock <= 0) {
             throw ValidationException::withMessages([
                 'cantidad' => 'La variante está agotada.',
-            ]);
-        }
-
-        if ($cantidad > $disponibles) {
-            throw ValidationException::withMessages([
-                'cantidad' => "Solo hay {$disponibles} unidades disponibles.",
             ]);
         }
     }

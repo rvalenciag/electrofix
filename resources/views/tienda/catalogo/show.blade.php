@@ -128,13 +128,9 @@
                         <span class="rounded-lg bg-blue-50 px-3 py-1.5 text-[10px] font-semibold uppercase text-blue-800">
                             {{ $producto->categoria?->nombre }} / {{ $seleccionada->marca?->nombre }}
                         </span>
-                        @if ($seleccionada->qr_inicial_vencido)
-                            <span class="rounded-lg bg-amber-50 px-3 py-1.5 text-[10px] font-semibold text-amber-800">
-                                Disponibilidad en revisión
-                            </span>
-                        @elseif ((int) $seleccionada->unidades_disponibles > 0)
+                        @if ((int) $seleccionada->stock > 0)
                             <span class="rounded-lg bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-800">
-                                Disponible
+                                En existencias
                             </span>
                         @else
                             <span class="rounded-lg bg-red-50 px-3 py-1.5 text-[10px] font-semibold text-red-700">
@@ -158,8 +154,7 @@
                             <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                                 @foreach ($variantes as $variante)
                                     @php
-                                        $agotada = (int) $variante->unidades_disponibles <= 0
-                                            || $variante->qr_inicial_vencido;
+                                        $agotada = (int) $variante->stock <= 0;
                                     @endphp
                                     <label
                                         class="cursor-pointer rounded-[10px] border p-3
@@ -173,8 +168,8 @@
                                             class="sr-only"
                                             @checked($variante->id === $seleccionada->id)
                                             data-seleccionar-variante
-                                            data-disponibles="{{ max(0, (int) $variante->unidades_disponibles) }}"
-                                            data-revision="{{ $variante->qr_inicial_vencido ? 'true' : 'false' }}"
+                                            data-disponibles="{{ max(0, (int) $variante->stock) }}"
+                                            data-revision="false"
                                             data-url="{{ route('tienda.catalogo.show', ['producto' => $producto->id, 'variante' => $variante->id]) }}"
                                         >
                                         <span class="block text-sm font-semibold">{{ $variante->nombre }}</span>
@@ -183,12 +178,10 @@
                                             Bs {{ number_format((float) $variante->precio, 2, ',', '.') }}
                                         </span>
                                         <span class="mt-2 block text-[10px] {{ $agotada ? 'text-red-700' : 'text-emerald-700' }}">
-                                            @if ($variante->qr_inicial_vencido)
-                                                Disponibilidad en revisión
-                                            @elseif ($agotada)
+                                            @if ($agotada)
                                                 Agotado
                                             @else
-                                                {{ $variante->unidades_disponibles }} disponibles
+                                                {{ $variante->stock }} en total
                                             @endif
                                         </span>
                                     </label>
@@ -208,13 +201,9 @@
                     <p class="mt-6 text-3xl font-bold text-blue-600">
                         Bs {{ number_format((float) $seleccionada->precio, 2, ',', '.') }}
                     </p>
-                    @if ($seleccionada->qr_inicial_vencido)
-                        <p class="mt-1 text-xs text-amber-800">
-                            Estamos verificando la disponibilidad antes de confirmar existencias.
-                        </p>
-                    @elseif ((int) $seleccionada->unidades_disponibles > 0)
+                    @if ((int) $seleccionada->stock > 0)
                         <p class="mt-1 text-xs font-medium text-emerald-700">
-                            {{ $seleccionada->unidades_disponibles }} unidades disponibles
+                            {{ $seleccionada->stock }} {{ (int) $seleccionada->stock === 1 ? 'unidad' : 'unidades' }} en total
                         </p>
                     @else
                         <p class="mt-1 text-xs font-medium text-red-700">Agotado</p>
@@ -259,7 +248,7 @@
                                         +
                                     </button>
                                 </div>
-                                @if (! $seleccionada->qr_inicial_vencido && (int) $seleccionada->unidades_disponibles > 0)
+                                @if ((int) $seleccionada->stock > 0)
                                     <button
                                         type="submit"
                                         form="agregar-carrito-form"
@@ -286,7 +275,7 @@
                             </div>
                         </div>
                         <p id="carrito-no-disponible" class="mt-2 text-xs text-slate-600">
-                            La disponibilidad se verificará nuevamente al agregar.
+                            La disponibilidad de pedidos con pago pendiente se verificará al continuar la compra.
                         </p>
                     @elseif (! auth()->check())
                         <a
@@ -447,8 +436,8 @@
                     type="hidden"
                     name="variante"
                     value="{{ $seleccionada->id }}"
-                    data-disponibles="{{ max(0, (int) $seleccionada->unidades_disponibles) }}"
-                    data-revision="{{ $seleccionada->qr_inicial_vencido ? 'true' : 'false' }}"
+                    data-disponibles="{{ max(0, (int) $seleccionada->stock) }}"
+                    data-revision="false"
                     data-carrito-variante
                 >
             </form>

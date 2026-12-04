@@ -2,7 +2,7 @@
 
 @php
     $imagen = $variante->imagenes->first();
-    $agotado = (int) $variante->unidades_disponibles <= 0 || $variante->qr_inicial_vencido;
+    $agotado = (int) $variante->stock <= 0;
     $url = route('tienda.catalogo.show', ['producto' => $producto->id, 'variante' => $variante->id]);
 @endphp
 
@@ -24,7 +24,7 @@
             @endif
             @if ($agotado)
                 <span class="absolute right-2 top-2 rounded-md bg-red-50 px-2 py-1 text-[10px] font-bold text-red-700">
-                    {{ $variante->qr_inicial_vencido ? 'DISPONIBILIDAD EN REVISIÓN' : 'SIN STOCK' }}
+                    SIN STOCK
                 </span>
             @endif
         </div>
@@ -49,9 +49,7 @@
             Ver producto
         </a>
     </div>
-    @if (! $agotado)
-        <p class="mt-2 text-[11px] font-medium text-emerald-700">
-            {{ $variante->unidades_disponibles }} disponibles
-        </p>
-    @endif
+    <p class="mt-2 text-[11px] font-medium {{ $agotado ? 'text-red-700' : 'text-emerald-700' }}">
+        {{ $variante->stock }} {{ (int) $variante->stock === 1 ? 'unidad' : 'unidades' }} en total
+    </p>
 </article>

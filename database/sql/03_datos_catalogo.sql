@@ -406,6 +406,263 @@ INSERT INTO ef_variante VALUES
     ('EF-CIN-002-01', 'EF-CIN-002', 'RELIFE', 'RELIFE', NULL, 35, 'INACTIVO', 'RELIFE. Datos de demostración.', 8, 'PET', '15', 'Negro'),
     ('EF-CIN-002-02', 'EF-CIN-002', 'Genérica', 'Genérica', NULL, 18, 'INACTIVO', 'Genérica. Datos de demostración.', 8, 'PET', '15', 'Negro');
 
+-- 04. DESCRIPCIONES COMERCIALES POR TIPO DE PRODUCTO
+UPDATE ef_variante AS v
+SET descripcion = concat_ws(
+    E'\n\n',
+    CASE p.categoria
+        WHEN 'Pantallas' THEN concat(
+            'Módulo de pantalla para ', p.modelo, ' en versión ', lower(v.nombre),
+            ', con panel ', v.valor_1, ' de ', v.valor_2, ' pulgadas.'
+        )
+        WHEN 'Baterías' THEN concat(
+            'Batería interna de reemplazo para ', p.modelo, ' en versión ',
+            lower(v.nombre), ', con capacidad de ', v.valor_1, ' mAh.'
+        )
+        WHEN 'Flex y conectores' THEN concat(
+            v.nombre, ' para ', p.modelo, ', con conexión ', v.valor_1,
+            ' y formato de ', lower(v.valor_2), '.'
+        )
+        WHEN 'Cámaras' THEN concat(
+            'Módulo de cámara ', lower(v.valor_1), ' ', lower(v.valor_2),
+            ' para ', p.modelo, ', en versión ', lower(v.nombre), '.'
+        )
+        WHEN 'Carcasas y tapas' THEN concat(
+            'Tapa de reemplazo para ', p.modelo, ' en versión ', lower(v.nombre),
+            ', fabricada en ', lower(v.valor_1), ' de color ', lower(v.valor_2), '.'
+        )
+        WHEN 'Altavoces y auriculares' THEN concat(
+            v.nombre, ' para ', p.modelo, ', tipo ', lower(v.valor_1),
+            ' con conexión ', lower(v.valor_2), '.'
+        )
+        WHEN 'Botones y sensores' THEN concat(
+            v.nombre, ' para ', p.modelo, ' con función de ',
+            lower(v.valor_1), ' y montaje ', lower(v.valor_2), '.'
+        )
+        WHEN 'Bandejas SIM' THEN concat(
+            'Bandeja para ', v.valor_1, ' compatible con ', p.modelo,
+            ', en versión ', lower(v.nombre), '.'
+        )
+        WHEN 'Cristales de cámara' THEN concat(
+            'Cristal de cámara para ', p.modelo, ' en versión ', lower(v.nombre),
+            ', con material ', lower(v.valor_1), '.'
+        )
+        WHEN 'Estaciones de soldadura' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', con potencia de ',
+            v.valor_1, ' W y entrada de ', v.valor_2, ' V.'
+        )
+        WHEN 'Destornilladores' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', con puntas ',
+            lower(v.valor_1), ' y ', v.valor_3, ' piezas.'
+        )
+        WHEN 'Microscopios' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', tipo ',
+            lower(v.valor_1), ' y aumento ', v.valor_2, '.'
+        )
+        WHEN 'Multímetros' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', con lectura ',
+            lower(v.valor_1), ' de ', v.valor_2, ' cuentas.'
+        )
+        WHEN 'Herramientas de apertura' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', fabricado en ',
+            lower(v.valor_1), ' e incluye ', v.valor_3, ' piezas.'
+        )
+        WHEN 'Fuentes de alimentación' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', con salida ',
+            v.valor_1, ' V / ', v.valor_2, ' A ', v.valor_3, '.'
+        )
+        WHEN 'Adhesivos' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', tipo ',
+            lower(v.valor_1), ', presentación de ', v.valor_2,
+            ' ml y color ', lower(v.valor_3), '.'
+        )
+        WHEN 'Flux' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', consistencia ',
+            lower(v.valor_1), ', contenido de ', v.valor_2,
+            ' g en presentación ', lower(v.valor_3), '.'
+        )
+        WHEN 'Estaño' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', aleación ',
+            v.valor_1, ', peso de ', v.valor_2, ' g y diámetro de ',
+            v.valor_3, ' mm.'
+        )
+        WHEN 'Consumibles de limpieza' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', material ',
+            lower(v.valor_2), ' en presentación ', lower(v.valor_3), '.'
+        )
+        WHEN 'Cintas y aislantes' THEN concat(
+            p.nombre, ' de la marca ', v.marca, ', fabricada en ',
+            lower(v.valor_1), ', ancho de ', v.valor_2,
+            ' mm y color ', lower(v.valor_3), '.'
+        )
+    END,
+    CASE p.categoria
+        WHEN 'Pantallas' THEN concat(
+            E'## Contenido incluido\n',
+            '- Módulo de pantalla con digitalizador táctil',
+            E'\n- Marco: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'incluido' ELSE 'no incluido' END,
+            E'\n\n## Compatibilidad\n- Diseñada para ', p.modelo,
+            E'\n\n## Indicaciones\n- Verifica el modelo y el conector antes de instalar.'
+        )
+        WHEN 'Baterías' THEN concat(
+            E'## Contenido incluido\n- Una batería interna de reemplazo',
+            E'\n- Capacidad: ', v.valor_1, ' mAh',
+            E'\n- Voltaje nominal: ', v.valor_2, ' V',
+            E'\n- Tecnología: ', v.valor_3,
+            E'\n\n## Compatibilidad\n- Diseñada para ', p.modelo,
+            E'\n\n## Precauciones\n- Evita doblar, perforar o exponer la batería al calor.'
+        )
+        WHEN 'Flex y conectores' THEN concat(
+            E'## Contenido incluido\n- Un flex de reemplazo',
+            E'\n- Conexión: ', v.valor_1,
+            E'\n- Componente: ', v.valor_2,
+            E'\n- Micrófono incluido: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Compatibilidad\n- Diseñado para ', p.modelo,
+            E'\n\n## Indicaciones\n- Compara la posición de los conectores con la pieza original.'
+        )
+        WHEN 'Cámaras' THEN concat(
+            E'## Contenido incluido\n- Un módulo de cámara de reemplazo',
+            E'\n- Posición: ', v.valor_1,
+            E'\n- Tipo de módulo: ', v.valor_2,
+            E'\n- Flex incluido: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Compatibilidad\n- Diseñado para ', p.modelo,
+            E'\n\n## Precauciones\n- Manipula el lente y el conector con cuidado para evitar daños.'
+        )
+        WHEN 'Carcasas y tapas' THEN concat(
+            E'## Contenido incluido\n- Una tapa trasera de reemplazo',
+            E'\n- Material: ', v.valor_1,
+            E'\n- Color: ', v.valor_2,
+            E'\n- Adhesivo incluido: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Compatibilidad\n- Diseñada para ', p.modelo,
+            E'\n\n## Indicaciones\n- Comprueba el ajuste y las aberturas antes del montaje.'
+        )
+        WHEN 'Altavoces y auriculares' THEN concat(
+            E'## Contenido incluido\n- Un componente de audio de reemplazo',
+            E'\n- Tipo: ', v.valor_1,
+            E'\n- Conexión: ', v.valor_2,
+            E'\n- Junta incluida: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Compatibilidad\n- Diseñado para ', p.modelo,
+            E'\n\n## Indicaciones\n- Revisa el contacto y la posición del componente antes de cerrar el equipo.'
+        )
+        WHEN 'Botones y sensores' THEN concat(
+            E'## Contenido incluido\n- Un flex de reemplazo',
+            E'\n- Función: ', v.valor_1,
+            E'\n- Tipo de montaje: ', v.valor_2,
+            E'\n- Flex incluido: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Compatibilidad\n- Diseñado para ', p.modelo,
+            E'\n\n## Indicaciones\n- Comprueba el recorrido y la respuesta del botón después del montaje.'
+        )
+        WHEN 'Bandejas SIM' THEN concat(
+            E'## Contenido incluido\n- Una bandeja para tarjeta SIM',
+            E'\n- Formato: ', v.valor_1,
+            E'\n- Color: ', v.valor_2,
+            E'\n- Material: ', v.valor_3,
+            E'\n\n## Compatibilidad\n- Diseñada para ', p.modelo,
+            E'\n\n## Indicaciones\n- Inserta la bandeja en la orientación correcta, sin forzarla.'
+        )
+        WHEN 'Cristales de cámara' THEN concat(
+            E'## Contenido incluido\n- Un cristal de cámara de reemplazo',
+            E'\n- Material: ', v.valor_1,
+            E'\n- Color del borde: ', v.valor_2,
+            E'\n- Adhesivo incluido: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Compatibilidad\n- Diseñado para ', p.modelo,
+            E'\n\n## Precauciones\n- Mantén limpia la superficie y evita tocar el adhesivo durante el montaje.'
+        )
+        WHEN 'Estaciones de soldadura' THEN concat(
+            E'## Contenido incluido\n- Una estación de soldadura',
+            E'\n- Tipo: ', v.valor_3,
+            E'\n- Potencia: ', v.valor_1, ' W',
+            E'\n- Voltaje de entrada: ', v.valor_2, ' V',
+            E'\n\n## Indicaciones\n- Ajusta la temperatura y el flujo de aire según el trabajo.',
+            E'\n\n## Precauciones\n- Utiliza la estación en un área ventilada y evita tocar las superficies calientes.'
+        )
+        WHEN 'Destornilladores' THEN concat(
+            E'## Contenido incluido\n- ', v.valor_3, ' pieza(s) de ',
+            lower(p.nombre), E'\n- Tipo de punta: ', v.valor_1,
+            E'\n- Material: ', v.valor_2,
+            E'\n\n## Indicaciones\n- Selecciona la punta que ajuste al tornillo y aplica presión controlada.',
+            E'\n\n## Precauciones\n- Guarda las puntas secas y ordenadas después de usarlas.'
+        )
+        WHEN 'Microscopios' THEN concat(
+            E'## Contenido incluido\n- Un microscopio de inspección',
+            E'\n- Tipo: ', v.valor_1,
+            E'\n- Aumento: ', v.valor_2,
+            E'\n- Iluminación incluida: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Indicaciones\n- Ajusta el enfoque y la iluminación antes de inspeccionar la placa.',
+            E'\n\n## Precauciones\n- Evita golpes y limpia las lentes con un paño adecuado.'
+        )
+        WHEN 'Multímetros' THEN concat(
+            E'## Contenido incluido\n- Un multímetro digital',
+            E'\n- Tipo: ', v.valor_1,
+            E'\n- Resolución: ', v.valor_2, ' cuentas',
+            E'\n- Continuidad sonora: ',
+            CASE WHEN upper(v.valor_3) = 'TRUE' THEN 'sí' ELSE 'no' END,
+            E'\n\n## Indicaciones\n- Selecciona la función y el rango antes de realizar cada medición.',
+            E'\n\n## Precauciones\n- No excedas los rangos de medición especificados para el equipo.'
+        )
+        WHEN 'Herramientas de apertura' THEN concat(
+            E'## Contenido incluido\n- ', v.valor_3, ' pieza(s) de ',
+            lower(p.nombre), E'\n- Material: ', v.valor_1,
+            E'\n- Tipo: ', v.valor_2,
+            E'\n\n## Indicaciones\n- Trabaja alrededor del borde con movimientos suaves para separar las piezas.',
+            E'\n\n## Precauciones\n- Evita introducir la herramienta profundamente en el dispositivo.'
+        )
+        WHEN 'Fuentes de alimentación' THEN concat(
+            E'## Contenido incluido\n- Una fuente de alimentación regulable',
+            E'\n- Voltaje máximo: ', v.valor_1, ' V',
+            E'\n- Corriente máxima: ', v.valor_2, ' A',
+            E'\n- Tipo de salida: ', v.valor_3,
+            E'\n\n## Indicaciones\n- Configura voltaje y límite de corriente antes de conectar la carga.',
+            E'\n\n## Precauciones\n- Verifica la polaridad y no superes los límites de salida.'
+        )
+        WHEN 'Adhesivos' THEN concat(
+            E'## Contenido incluido\n- Adhesivo tipo ', lower(v.valor_1),
+            E'\n- Contenido: ', v.valor_2, ' ml',
+            E'\n- Color: ', v.valor_3,
+            E'\n\n## Indicaciones\n- Aplica una capa uniforme sobre una superficie limpia y seca.',
+            E'\n\n## Precauciones\n- Evita el contacto con ojos y piel, y conserva el envase cerrado.'
+        )
+        WHEN 'Flux' THEN concat(
+            E'## Contenido incluido\n- Flux de consistencia ', lower(v.valor_1),
+            E'\n- Contenido: ', v.valor_2, ' g',
+            E'\n- Presentación: ', v.valor_3,
+            E'\n\n## Indicaciones\n- Aplica una cantidad moderada en la zona que se va a soldar.',
+            E'\n\n## Precauciones\n- Trabaja con ventilación y evita el contacto directo con el producto.'
+        )
+        WHEN 'Estaño' THEN concat(
+            E'## Contenido incluido\n- Rollo de estaño, aleación ', v.valor_1,
+            E'\n- Peso: ', v.valor_2, ' g',
+            E'\n- Diámetro: ', v.valor_3, ' mm',
+            E'\n\n## Indicaciones\n- Selecciona el diámetro adecuado para el tamaño de la unión.',
+            E'\n\n## Precauciones\n- Evita inhalar los humos y lávate las manos después de soldar.'
+        )
+        WHEN 'Consumibles de limpieza' THEN concat(
+            E'## Contenido incluido\n- ', lower(v.valor_1),
+            E'\n- Material o composición: ', v.valor_2,
+            E'\n- Presentación: ', v.valor_3,
+            E'\n\n## Indicaciones\n- Utiliza el consumible sobre superficies compatibles y con movimientos suaves.',
+            E'\n\n## Precauciones\n- Mantén el material limpio y protegido del polvo.'
+        )
+        WHEN 'Cintas y aislantes' THEN concat(
+            E'## Contenido incluido\n- Cinta de ', lower(v.valor_1),
+            E'\n- Ancho: ', v.valor_2, ' mm',
+            E'\n- Color: ', v.valor_3,
+            E'\n\n## Indicaciones\n- Corta la longitud necesaria y presiona la cinta sobre una superficie limpia.',
+            E'\n\n## Precauciones\n- No cubras componentes que deban disipar calor.'
+        )
+    END
+)
+FROM ef_producto AS p
+WHERE p.clave = v.clave_producto;
+
 CREATE TEMP TABLE ef_campo (
     categoria TEXT NOT NULL,
     padre TEXT NOT NULL,

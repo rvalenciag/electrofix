@@ -237,34 +237,6 @@
             </aside>
         </div>
 
-        <div id="pos-stock-overlay" class="pos-dialog-overlay" hidden>
-            <section
-                class="pos-dialog"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="pos-stock-title"
-                aria-describedby="pos-stock-description"
-            >
-                <h2 id="pos-stock-title">Disponibilidad insuficiente</h2>
-                <p id="pos-stock-description" class="pos-dialog-description">
-                    No hay unidades disponibles para completar el ticket.
-                </p>
-                <div class="pos-stock-detail">
-                    <h3 id="pos-stock-product">Disponibilidad actualizada</h3>
-                    <p id="pos-stock-quantities"></p>
-                    <p>La disponibilidad puede cambiar.</p>
-                </div>
-                <div class="pos-dialog-actions">
-                    <button type="button" data-pos-stock-close class="pos-secondary-button">
-                        Volver al ticket
-                    </button>
-                    <button type="button" data-pos-stock-refresh class="pos-primary-button">
-                        Revisar disponibilidad
-                    </button>
-                </div>
-            </section>
-        </div>
-
         <div
             id="pos-sale-review-overlay"
             class="pos-sale-review-overlay"
@@ -343,6 +315,11 @@
                 </p>
             </aside>
         </div>
+        <x-ui.modal-disponibilidad
+            :conflictos="session('conflictosDisponibilidad', [])"
+            volver-texto="Volver al ticket"
+            :revisar-url="route('vendedor.pos.index')"
+        />
     </div>
 @endsection
 

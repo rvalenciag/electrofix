@@ -68,7 +68,7 @@
                     name="cantidad"
                     data-pos-quantity-value
                     min="1"
-                    max="{{ max(1, $linea['disponible']) }}"
+                    max="2147483647"
                     value="{{ $linea['cantidad'] }}"
                     required
                 >
@@ -82,11 +82,6 @@
                     '.',
                 ) }}
             </p>
-            @if ($linea['qr_vencido'] || $linea['disponible'] < $linea['cantidad'])
-                <p class="pos-ticket-stock-error">
-                    {{ $linea['qr_vencido'] ? 'Disponibilidad en revisión' : 'Stock insuficiente' }}
-                </p>
-            @endif
         </article>
     @empty
         <p class="pos-ticket-empty">Aún no hay productos en el ticket.</p>
