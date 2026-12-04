@@ -5,6 +5,12 @@
 
 @section('content')
     <div class="resumen-diario w-full">
+        <p
+            class="sr-only"
+            role="status"
+            aria-live="polite"
+            data-resumen-estado
+        ></p>
         <form
             method="GET"
             action="{{ route('vendedor.resumen-diario.index') }}"
@@ -28,12 +34,17 @@
                     class="h-9 min-w-0 flex-1 border-0 bg-transparent p-0 text-xs text-slate-900 focus:outline-none focus:ring-0"
                     data-resumen-fecha
                 >
-                <input
-                    type="hidden"
-                    name="por_pagina"
-                    value="{{ $porPagina }}"
-                >
             </label>
+            <input
+                type="hidden"
+                name="por_pagina"
+                value="{{ $porPagina }}"
+            >
+            <input
+                type="hidden"
+                name="buscar"
+                value="{{ $buscar }}"
+            >
             <button
                 type="submit"
                 class="no-js-only min-h-9 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 focus:outline-2 focus:outline-offset-2 focus:outline-blue-700"
@@ -192,8 +203,9 @@
         <section
             aria-labelledby="resumen-operaciones-titulo"
             class="mt-5 rounded-xl border border-slate-300 bg-white p-4 shadow-[0_4px_14px_rgba(5,18,38,0.09)]"
+            data-resumen-operaciones
         >
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2
                         id="resumen-operaciones-titulo"
@@ -205,30 +217,80 @@
                         {{ $fecha->format('d/m/Y') }} · Todas las ventas confirmadas
                     </p>
                 </div>
-                <span class="text-xs font-medium text-slate-500">
-                    {{ number_format($ventas->total(), 0, ',', '.') }}
-                    {{ $ventas->total() === 1 ? 'operación' : 'operaciones' }}
-                </span>
+                <form
+                    method="GET"
+                    action="{{ route('vendedor.resumen-diario.index') }}"
+                    class="flex w-full max-w-[473px] gap-2"
+                    data-resumen-autosubmit
+                >
+                    <input
+                        type="hidden"
+                        name="fecha"
+                        value="{{ $fechaSeleccionada }}"
+                    >
+                    <input
+                        type="hidden"
+                        name="por_pagina"
+                        value="{{ $porPagina }}"
+                    >
+                    <label
+                        for="resumen-buscar"
+                        class="flex h-[45px] min-w-0 flex-1 items-center gap-3 rounded-[10px] border border-slate-300 px-3"
+                    >
+                        <img
+                            src="{{ asset('images/iconos/buscar.svg') }}"
+                            alt=""
+                            width="21"
+                            height="21"
+                        >
+                        <input
+                            id="resumen-buscar"
+                            name="buscar"
+                            type="search"
+                            value="{{ $buscar }}"
+                            placeholder="Buscar por código de venta o cliente..."
+                            autocomplete="off"
+                            class="min-w-0 flex-1 border-0 bg-transparent text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-0"
+                            data-resumen-buscar
+                        >
+                    </label>
+                    <button
+                        type="submit"
+                        class="no-js-only min-h-9 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                        Buscar
+                    </button>
+                </form>
             </div>
 
-            <div class="mt-[18px] overflow-x-auto rounded-lg">
-                <table class="w-full min-w-[620px] table-fixed text-left">
+            <div
+                class="mt-[18px] overflow-x-auto rounded-lg"
+                aria-busy="false"
+                data-resumen-tabla
+            >
+                <table class="w-full min-w-[930px] table-fixed text-left">
                     <caption class="sr-only">
                         Ventas presenciales confirmadas durante la jornada
                         {{ $fecha->format('d/m/Y') }}
                     </caption>
                     <colgroup>
-                        <col class="w-[16.2%]">
-                        <col class="w-[29.3%]">
-                        <col class="w-[32.4%]">
-                        <col class="w-[22.1%]">
+                        <col class="w-[8%]">
+                        <col class="w-[13%]">
+                        <col class="w-[20%]">
+                        <col class="w-[17%]">
+                        <col class="w-[15%]">
+                        <col class="w-[13%]">
+                        <col class="w-[14%]">
                     </colgroup>
                     <thead class="h-10 rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-500">
                         <tr>
                             <th scope="col" class="px-3 sm:px-4">Hora</th>
                             <th scope="col" class="px-3 sm:px-4">Código de venta</th>
+                            <th scope="col" class="px-3 sm:px-4">Cliente</th>
+                            <th scope="col" class="px-3 sm:px-4">Vendedor</th>
                             <th scope="col" class="px-3 sm:px-4">Método de pago</th>
                             <th scope="col" class="px-3 sm:px-4">Total cobrado</th>
+                            <th scope="col" class="px-3 sm:px-4">Acciones</th>
                         </tr>
                     </thead>
                     <tbody class="text-xs text-slate-900">
@@ -245,6 +307,21 @@
                                     {{ $venta->codigo_venta }}
                                 </td>
                                 <td class="px-3 sm:px-4">
+                                    @if ($venta->cliente_codigo)
+                                        <span class="block truncate font-medium">
+                                            {{ $venta->cliente_nombres }} {{ $venta->cliente_apellidos }}
+                                        </span>
+                                        <span class="block truncate text-[10px] text-slate-500">
+                                            {{ $venta->cliente_codigo }}
+                                        </span>
+                                    @else
+                                        <span class="text-slate-500">Sin asociar</span>
+                                    @endif
+                                </td>
+                                <td class="truncate px-3 sm:px-4">
+                                    {{ $venta->vendedor_nombres }} {{ $venta->vendedor_apellidos }}
+                                </td>
+                                <td class="px-3 sm:px-4">
                                     @if ($venta->metodo_pago === 'EFECTIVO')
                                         <span class="inline-flex min-h-[20px] min-w-[102px] items-center justify-center rounded-full bg-emerald-50 px-3 text-[11px] font-semibold text-green-700">
                                             Efectivo
@@ -258,14 +335,27 @@
                                 <td class="truncate px-3 font-semibold sm:px-4">
                                     {{ $venta->total_cobrado_formateado }}
                                 </td>
+                                <td class="px-3 sm:px-4">
+                                    <a
+                                        href="{{ route('vendedor.resumen-diario.ventas.show', $venta->id) }}"
+                                        class="inline-flex h-[30px] w-[104px] items-center justify-center rounded-lg bg-blue-50 text-[11px] font-semibold text-blue-600 hover:bg-blue-100 focus:outline-2 focus:outline-offset-2 focus:outline-blue-600"
+                                        data-resumen-detalle-url="{{ route('vendedor.resumen-diario.ventas.show', $venta->id) }}"
+                                    >
+                                        Ver detalle →
+                                    </a>
+                                </td>
                             </tr>
                         @empty
                             <tr>
                                 <td
-                                    colspan="4"
+                                    colspan="7"
                                     class="px-4 py-10 text-center text-sm text-slate-500"
                                 >
-                                    Todavía no existen operaciones POS para esta jornada.
+                                    @if ($buscar !== '')
+                                        No se encontraron operaciones que coincidan con la búsqueda.
+                                    @else
+                                        Todavía no existen operaciones POS para esta jornada.
+                                    @endif
                                 </td>
                             </tr>
                         @endforelse
@@ -293,6 +383,11 @@
                         type="hidden"
                         name="fecha"
                         value="{{ $fechaSeleccionada }}"
+                    >
+                    <input
+                        type="hidden"
+                        name="buscar"
+                        value="{{ $buscar }}"
                     >
                     <label for="resumen-por-pagina">Filas por página</label>
                     <select

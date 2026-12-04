@@ -246,6 +246,15 @@ Route::prefix('vendedor')
 
         Route::get('/resumen-diario', [ResumenDiarioController::class, 'index'])
             ->name('resumen-diario.index');
+        Route::get('/resumen-diario/ventas/{compra}', [ResumenDiarioController::class, 'detalle'])
+            ->whereNumber('compra')
+            ->name('resumen-diario.ventas.show');
+        Route::get(
+            '/resumen-diario/ventas/{compra}/comprobante',
+            [ResumenDiarioController::class, 'comprobante'],
+        )
+            ->whereNumber('compra')
+            ->name('resumen-diario.ventas.comprobante');
 
         Route::get('/catalogo', [CatalogoController::class, 'index'])
             ->name('catalogo.index');
